@@ -1,0 +1,709 @@
+:root {
+  --ink: #47344d;
+  --ink-soft: #755f7d;
+  --pill: rgba(255, 252, 255, 0.78);
+  --pill-strong: rgba(255, 255, 255, 0.92);
+  --line: rgba(255, 255, 255, 0.92);
+  --accent: #e0527a;
+  --accent-soft: rgba(224, 82, 122, 0.14);
+  --ice: #3288d6;
+  --ice-soft: rgba(74, 168, 245, 0.16);
+  --warm: #d96b27;
+  --warm-soft: rgba(235, 128, 52, 0.16);
+  --shadow-soft: 0 10px 30px rgba(108, 72, 126, 0.14);
+  --shadow-active: 0 6px 18px rgba(224, 82, 122, 0.28);
+}
+
+/* 顶栏与状态栏增强 */
+header {
+  left: calc(154px + env(safe-area-inset-left));
+  top: calc(14px + env(safe-area-inset-top));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+#crackHud {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+#crackHud.on {
+  display: inline-flex;
+}
+
+#crackBarTrack {
+  width: 58px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(91, 70, 96, 0.14);
+  overflow: hidden;
+}
+
+#crackBarFill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff9ab5, #e0527a);
+  transition: width 0.18s ease-out;
+}
+
+#tempBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgba(91, 70, 96, 0.08);
+  color: var(--ink);
+  transition: background 0.25s, color 0.25s;
+}
+
+#tempBadge[data-mode="chilled"] {
+  background: var(--ice-soft);
+  color: #1c66ad;
+}
+
+#tempBadge[data-mode="warm"] {
+  background: var(--warm-soft);
+  color: #b55215;
+}
+
+/* SVG 图标统一规范 */
+.ico {
+  width: 20px;
+  height: 20px;
+  display: inline-block;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pillbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--ink);
+  transition: transform 0.14s ease, background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+
+.pillbtn:active,
+.icon:active,
+#tools button:active,
+#rightRail button:active {
+  transform: scale(0.94);
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  transition: transform 0.14s ease, background 0.18s ease, color 0.18s ease;
+}
+
+/* 左侧工具栏（4个工具：戳、捏、压、剥） */
+#tools {
+  left: calc(18px + env(safe-area-inset-left));
+  gap: 8px;
+  padding: 8px;
+  border-radius: 26px;
+  z-index: 8;
+}
+
+#tools button {
+  width: 60px;
+  height: 58px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+#tools button .ico {
+  width: 22px;
+  height: 22px;
+}
+
+#tools button.on {
+  background: var(--pill-strong);
+  color: var(--accent);
+  box-shadow: var(--shadow-active);
+}
+
+/* 右侧感官升级栏（冷藏 / 托盘 / 贴耳ASMR / DIY / 录制） */
+#rightRail {
+  position: fixed;
+  right: calc(18px + env(safe-area-inset-right));
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 26px;
+  z-index: 8;
+}
+
+#rightRail button {
+  width: 64px;
+  height: 58px;
+  border-radius: 18px;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  transition: transform 0.14s ease, background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+#rightRail button .ico {
+  width: 21px;
+  height: 21px;
+}
+
+#rightRail button.on {
+  background: var(--pill-strong);
+  color: var(--accent);
+  box-shadow: var(--shadow-active);
+}
+
+#rightRail button.ice-on {
+  background: #eff8ff;
+  color: var(--ice);
+  box-shadow: 0 6px 18px rgba(50, 136, 214, 0.25);
+}
+
+#rightRail button.warm-on {
+  background: #fff5ec;
+  color: var(--warm);
+  box-shadow: 0 6px 18px rgba(217, 107, 39, 0.22);
+}
+
+#rightRail button.rec-on {
+  background: #ffe9ee;
+  color: #d9264d;
+  box-shadow: 0 6px 18px rgba(217, 38, 77, 0.28);
+  animation: recPulse 1.3s ease-in-out infinite;
+}
+
+@keyframes recPulse {
+  0%, 100% { box-shadow: 0 4px 14px rgba(217, 38, 77, 0.22); }
+  50% { box-shadow: 0 4px 22px rgba(217, 38, 77, 0.5); }
+}
+
+body:not(.playing) :is(#rightRail, #diyDrawer, #frostOverlay, #recPill),
+body.clean :is(#rightRail, #diyDrawer) {
+  display: none !important;
+}
+
+/* 录制计时浮标（纯净画面下也保留低调角标，点击可停止） */
+#recPill {
+  position: fixed;
+  top: calc(16px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(217, 38, 77, 0.92);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 8px 24px rgba(217, 38, 77, 0.35);
+  z-index: 30;
+  cursor: pointer;
+}
+
+#recPill.on {
+  display: inline-flex;
+}
+
+#recPill .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+  animation: blinkDot 1s steps(2, start) infinite;
+}
+
+@keyframes blinkDot {
+  to { opacity: 0.25; }
+}
+
+/* 冷藏寒霜微光层 */
+#frostOverlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 12% 14%, rgba(215, 240, 255, 0.52), transparent 36%),
+    radial-gradient(circle at 88% 18%, rgba(205, 236, 255, 0.45), transparent 34%),
+    radial-gradient(circle at 50% 96%, rgba(210, 238, 255, 0.4), transparent 40%),
+    radial-gradient(120% 100% at 50% 50%, transparent 58%, rgba(180, 224, 255, 0.36) 100%);
+  transition: opacity 0.65s ease-out;
+}
+
+#frostOverlay.chilled {
+  opacity: 0.55;
+}
+
+#frostOverlay.flash {
+  opacity: 1;
+}
+
+/* 破壳瞬间压力环反馈（为无振动的 iPad/iPhone 提供视觉触感） */
+#snapRipple {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 68px;
+  height: 68px;
+  margin-left: -34px;
+  margin-top: -34px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 18px rgba(224, 82, 122, 0.38);
+  pointer-events: none;
+  z-index: 6;
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+#snapRipple.pop {
+  animation: snapPop 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes snapPop {
+  0% { opacity: 0.95; transform: scale(0.35); }
+  100% { opacity: 0; transform: scale(1.85); }
+}
+
+/* Toast 轻提示 */
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  transform: translateX(-50%) translateY(14px);
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(54, 38, 60, 0.88);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 40;
+  white-space: nowrap;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+#toast.on {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* 首页 DIY 定制工坊横幅与新增爆款徽章 */
+.hero-diy {
+  width: 100%;
+  max-width: 1040px;
+  margin: -10px 0 32px;
+  padding: 18px 22px;
+  border-radius: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: linear-gradient(125deg, rgba(255, 255, 255, 0.86), rgba(255, 236, 245, 0.84));
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  box-shadow: var(--shadow-soft);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.hero-diy:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 36px rgba(224, 82, 122, 0.2);
+}
+
+.hero-diy:active {
+  transform: scale(0.985);
+}
+
+.hero-diy-info h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.hero-diy-info p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.hero-diy-cta {
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(224, 82, 122, 0.3);
+}
+
+.card {
+  position: relative;
+}
+
+.badge-new {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  box-shadow: 0 4px 10px rgba(224, 82, 122, 0.3);
+}
+
+/* ───────────────────────── DIY 淋蜡工坊侧边抽屉（iPad/桌面）/ 底部面板（手机） ───────────────────────── */
+#diyDrawer {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right));
+  top: calc(68px + env(safe-area-inset-top));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: 320px;
+  border-radius: 26px;
+  padding: 16px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: rgba(255, 251, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 18px 48px rgba(96, 62, 118, 0.22);
+  z-index: 25;
+  transform: translateX(calc(100% + 28px));
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+#diyDrawer.open {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.diy-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(91, 70, 96, 0.1);
+}
+
+.diy-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.diy-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(91, 70, 96, 0.08);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.diy-body {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 2px 4px 4px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(117, 95, 125, 0.25) transparent;
+}
+
+.diy-body::-webkit-scrollbar {
+  width: 5px;
+  height: 0;
+}
+
+.diy-body::-webkit-scrollbar-thumb {
+  background: rgba(117, 95, 125, 0.25);
+  border-radius: 999px;
+}
+
+.diy-group label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  margin-bottom: 7px;
+}
+
+.diy-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.diy-chips button {
+  padding: 6px 11px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(91, 70, 96, 0.07);
+  color: var(--ink);
+  transition: background 0.16s, color 0.16s, box-shadow 0.16s;
+}
+
+.diy-chips button.on {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(224, 82, 122, 0.28);
+}
+
+.diy-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 2px;
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 2px 6px rgba(60, 35, 70, 0.18);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.swatch.on {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2.5px var(--accent), 0 4px 10px rgba(224, 82, 122, 0.3);
+}
+
+.diy-slider {
+  width: 100%;
+  accent-color: var(--accent);
+  height: 6px;
+}
+
+.diy-foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(91, 70, 96, 0.1);
+}
+
+.diy-btn {
+  height: 40px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.diy-btn.primary {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(224, 82, 122, 0.28);
+}
+
+.diy-btn.ice {
+  background: #e6f4ff;
+  color: #1762a8;
+}
+
+/* ───────────────────────── iPad Air 7 (11寸: 820×1180 竖屏 / 1180×820 横屏) 专属适配 ───────────────────────── */
+@media (min-width: 641px) and (max-width: 1366px) {
+  #back {
+    left: calc(18px + env(safe-area-inset-left));
+    top: calc(16px + env(safe-area-inset-top));
+    height: 42px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+  #topright {
+    right: calc(18px + env(safe-area-inset-right));
+    top: calc(16px + env(safe-area-inset-top));
+    gap: 10px;
+  }
+  #topright .pillbtn { height: 42px; padding: 0 16px; font-size: 14px; }
+  #topright .icon { width: 42px; height: 42px; }
+  header {
+    left: calc(156px + env(safe-area-inset-left));
+    top: calc(14px + env(safe-area-inset-top));
+  }
+  header h1 { font-size: 22px; }
+  #tools button { width: 66px; height: 64px; font-size: 13px; }
+  #rightRail button { width: 68px; height: 62px; font-size: 12px; }
+  #bottom { bottom: calc(18px + env(safe-area-inset-bottom)); }
+  .grid, .grid.big {
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 16px;
+  }
+}
+
+/* iPad 竖屏：双栏稍微下移避开中间托盘 */
+@media (min-width: 641px) and (max-width: 960px) and (orientation: portrait) {
+  #tools, #rightRail {
+    top: auto;
+    bottom: calc(28px + env(safe-area-inset-bottom));
+    transform: none;
+  }
+  #bottom {
+    bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ───────────────────────── 手机竖屏专属适配 (<= 640px) ───────────────────────── */
+@media (max-width: 640px) {
+  header {
+    left: 0;
+    right: 0;
+    align-items: center;
+    top: calc(54px + env(safe-area-inset-top));
+  }
+  .title-row {
+    justify-content: center;
+    gap: 8px;
+  }
+  #tools {
+    left: 50%;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    flex-direction: row;
+    gap: 5px;
+    padding: 5px;
+    border-radius: 22px;
+  }
+  #tools button {
+    width: 64px;
+    height: 54px;
+    border-radius: 16px;
+    font-size: 11px;
+  }
+  #rightRail {
+    top: auto;
+    right: auto;
+    left: 50%;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    flex-direction: row;
+    gap: 4px;
+    padding: 4px 6px;
+    border-radius: 999px;
+    max-width: calc(100vw - 20px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #rightRail::-webkit-scrollbar { display: none; }
+  #rightRail button {
+    width: auto;
+    min-width: 56px;
+    height: 36px;
+    padding: 0 10px;
+    flex-direction: row;
+    border-radius: 999px;
+    gap: 4px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  #rightRail button .ico { width: 15px; height: 15px; }
+  #bottom {
+    bottom: calc(128px + env(safe-area-inset-bottom));
+  }
+  #toast {
+    bottom: calc(134px + env(safe-area-inset-bottom));
+  }
+  .hero-diy {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px;
+    margin-bottom: 24px;
+  }
+  .hero-diy-cta {
+    width: 100%;
+    text-align: center;
+  }
+  /* 手机端 DIY 改为底部上滑面板，上半屏依然可以实时看到 3D 捏捏 */
+  #diyDrawer {
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    width: auto;
+    max-height: 48vh;
+    border-radius: 24px;
+    transform: translateY(calc(100% + 24px));
+  }
+  #diyDrawer.open {
+    transform: translateY(0);
+  }
+}

@@ -481,9 +481,35 @@ export function makeRedAppleTex(bakeTex) {
   });
 }
 
+// 11) 键盘捏捏：圆角小键盘机身，键帽另外做成可按下的小块
+export function keyboardShape(x, y, z) {
+  const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+  const m = Math.max(ax, ay, az) || 1;
+  let X = x / m, Y = y / m, Z = z / m;
+  const round = 0.16;
+  X = X * (1 - round) + x * round;
+  Y = Y * (1 - round) + y * round;
+  Z = Z * (1 - round) + z * round;
+  X *= 1.48;
+  Z *= 1.08;
+  Y *= 0.46;
+  // 顶面压平，做成可以摆键帽的键盘面板
+  if (Y > 0.18) Y = 0.18 + (Y - 0.18) * 0.22;
+  Y = flattenBase(Y, 0.34, 0.01);
+  return [X, Y, Z];
+}
+
+export function makeKeyboardTex(bakeTex) {
+  return bakeTex(256, 181, (dx, dy, dz) => {
+    const v = 0.5 + 0.5 * Math.sin(dx * 8 + dz * 6);
+    if (dy > 0.28) return [232 - 5 * v, 220 - 5 * v, 236 - 4 * v];
+    return [246 - 4 * v, 234 - 4 * v, 242 - 3 * v];
+  });
+}
+
 // ───────────────────────── DIY 工坊自定义配方工厂 ─────────────────────────
 export const DIY_DEFAULTS = {
-  shape: 'crisp',        // crisp | sweetpotato | pineapple | peach | tanghulu | daifuku | mangomochi | matcha | pudding | oreo | redapple | egg | donut
+  shape: 'crisp',        // crisp | sweetpotato | pineapple | peach | tanghulu | daifuku | mangomochi | matcha | pudding | oreo | redapple | keyboard | egg | donut
   coreColor: '#ff96b2',  // 内芯主色
   marbleColor: '#fff0c8',// 混色副色（选大理石时生效）
   coreStyle: 'marble',   // solid | marble | burst

@@ -201,6 +201,7 @@
         <button data-val="pudding">焦糖布丁</button>
         <button data-val="oreo">奥利奥冰淇淋</button>
         <button data-val="redapple">苹果</button>
+        <button data-val="keyboard">键盘</button>
         <button data-val="donut">甜甜圈</button>
         <button data-val="egg">流心蛋</button>
       </div>
@@ -282,7 +283,8 @@
   <section>
     <h2>脆皮捏捏 <small>支持击穿阻力 · 碎片真脱落 · 冷藏更脆 · 剥壳玩法</small></h2>
     <div class="grid big">
-      <button class="card glass" data-toy="redapple" data-name="苹果捏捏"><span class="badge-new">NEW</span><span class="thumb"></span><b>苹果捏捏</b></button>
+      <button class="card glass" data-toy="keyboard" data-name="键盘捏捏"><span class="badge-new">NEW</span><span class="thumb"></span><b>键盘捏捏</b></button>
+      <button class="card glass" data-toy="redapple" data-name="苹果捏捏"><span class="thumb"></span><b>苹果捏捏</b></button>
       <button class="card glass" data-toy="tanghulu" data-name="糖葫芦"><span class="thumb"></span><b>糖葫芦</b></button>
       <button class="card glass" data-toy="daifuku" data-name="草莓大福"><span class="thumb"></span><b>草莓大福</b></button>
       <button class="card glass" data-toy="mangomochi" data-name="芒果糯米糍"><span class="thumb"></span><b>芒果糯米糍</b></button>
@@ -373,6 +375,7 @@ import {
   puddingShape, puddingShellGrad, makePuddingTex,
   oreoShape, oreoShellGrad, makeOreoTex,
   redAppleShape, redAppleShellGrad, makeRedAppleTex,
+  keyboardShape, makeKeyboardTex,
   DIY_DEFAULTS, makeCustomClayTex
 } from './js/tray-and-toys.js';
 import { createRecorder } from './js/recorder.js';
@@ -1070,7 +1073,9 @@ function onDown(e) {
   if (e.button > 0) return;
   setRay(e);
   const fluid = !!TOYS[toyName].fluid;
-  const hit = fluid ? slimePick(raycaster.ray) : raycaster.intersectObject(bear)[0];
+  let hit = fluid ? slimePick(raycaster.ray) : raycaster.intersectObject(bear)[0];
+  const keyHit = TOYS[toyName].keyboard ? pickKeyboardKey() : null;
+  if (!hit && keyHit) hit = { point: keyHit.point.clone(), distance: keyHit.distance, normal: new THREE.Vector3(0, 1, 0), face: { normal: new THREE.Vector3(0, 1, 0) } };
 
   // 如果点在托盘上的已脱落蜡片上，直接二次捏碎成碎渣！
   if (!hit) {
@@ -1089,7 +1094,7 @@ function onDown(e) {
   // 自然多指手势（手机 & iPad Air 7）：
   // · 已有 2 根手指按在捏捏上时再落第 3 指 → 自动升级为手掌整面压扁
   let activeTool = tool;
-  if (touches.size >= 2 && activeTool !== 'palm' && activeTool !== 'peel') {
+  if (touches.size >= 2 && activeTool !== 'palm' && activeTool !== 'peel' && !TOYS[toyName].keyboard) {
     activeTool = 'palm';
   }
 
@@ -1108,6 +1113,10 @@ function onDown(e) {
   };
   touches.set(e.pointerId, touch);
   const zero = new THREE.Vector3();
+  if (keyHit) {
+    if (activeTool === 'peel') popKeyboardKey(keyHit.object.userData.key);
+    else pressKeyboardKey(touch, keyHit.object.userData.key);
+  }
   if (activeTool === 'peel') {
     const n = (hit.normal || hit.face.normal).clone().normalize();
     makeFinger(touch, zero, n.clone().negate(), cfg, cfg.maxDepth);
@@ -1115,7 +1124,7 @@ function onDown(e) {
   } else if (activeTool === 'poke') {
     // 戳：手指沿表面法线垂直戳入；如果此时已经是双指按在捏捏上，两指各自向中心对捏
     const n = (hit.normal || hit.face.normal).clone().normalize();
-    makeFinger(touch, zero, n.negate(), cfg, cfg.maxDepth * (TOYS[toyName].pokeK || 1));
+    makeFinger(touch, zero, n.negate(), cfg, cfg.maxDepth * (TOYS[toyName].pokeK || 1) * (touch.key ? 0.32 : 1));
   } else if (activeTool === 'pinch') {
     // 捏：像真人的手——拇指和食指从同一侧（表面外）伸过来，呈 ∧ 形，指尖按进肉里再向中间合拢
     const n = (hit.normal || hit.face.normal).clone().normalize();
@@ -1145,7 +1154,8 @@ function onDown(e) {
   navigator.vibrate?.(8);
   const snd = TOYS[toyName].sound;
   const pan = worldToPan(hit.point.x, hit.point.y, hit.point.z);
-  fluid || snd === 'gel' ? sfx.slimePress() : TOYS[toyName].wax || snd === 'crisp' || snd === 'fizz' || snd === 'sponge' ? sfx.wake() : sfx.press(pan);
+  if (touch.key || (keyHit && activeTool === 'peel')) { if (touch.key) sfx.thock(pan, touch.key.index); }
+  else fluid || snd === 'gel' ? sfx.slimePress() : TOYS[toyName].wax || snd === 'crisp' || snd === 'fizz' || snd === 'sponge' ? sfx.wake() : sfx.press(pan);
 }
 function onMove(e) {
   const touch = touches.get(e.pointerId);
@@ -1175,9 +1185,10 @@ function onUp(e) {
   const touch = touches.get(e.pointerId);
   if (!touch) return;
   for (const f of touch.list) { scene.remove(f.mesh); fingers.splice(fingers.indexOf(f), 1); }
+  if (touch.key) releaseKeyboardKey(touch.key);
   touches.delete(e.pointerId);
   if (!touches.size) { controls.enabled = true; canvas.style.cursor = 'grab'; }
-  if (touch.traySweep || touch.peel) return;
+  if (touch.traySweep || touch.peel || touch.key) return;
   const pan = touch.anchor ? worldToPan(touch.anchor.x, touch.anchor.y, touch.anchor.z) : 0;
   TOYS[toyName].fluid || TOYS[toyName].sound === 'gel' ? sfx.slimeRelease() : TOYS[toyName].sound === 'sponge' ? sfx.slimeRelease() : TOYS[toyName].wax || TOYS[toyName].sound === 'crisp' || TOYS[toyName].sound === 'fizz' ? 0 : sfx.release(pan);
 }
@@ -1190,6 +1201,7 @@ for (const b of document.querySelectorAll('#tools button')) b.onclick = () => {
   tool = b.dataset.tool; hintDone('tool');
   document.querySelectorAll('#tools button').forEach(x => x.classList.toggle('on', x === b));
   if (tool === 'peel' && TOYS[toyName].wax) showToast('沿蜡壳表面滑动，把脆皮整片掀下来');
+  if (tool === 'peel' && TOYS[toyName].keyboard) showToast('点一下键帽，把它从键盘上揭下来');
 };
 for (const b of document.querySelectorAll('#feel button')) b.onclick = () => {
   feelName = b.dataset.feel;
@@ -1489,6 +1501,25 @@ const sfx = (() => {
         o.start(t + idx * 0.055); o.stop(t + idx * 0.055 + 0.38);
       });
     },
+    thock(pan = 0, key = 0) {
+      init(); if (!on || !ctx) return;
+      ctx.resume();
+      const t = ctx.currentTime;
+      const pitch = (0.92 + (key % 5) * 0.035) * (typeof tempPitch === 'number' ? tempPitch : 1);
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(168 * pitch, t);
+      o.frequency.exponentialRampToValueAtTime(72 * pitch, t + 0.07);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.22, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0004, t + 0.11);
+      o.connect(g); routePan(g, pan); o.start(t); o.stop(t + 0.12);
+      const src = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), ng = ctx.createGain();
+      src.buffer = noiseBuf; hp.type = 'highpass'; hp.frequency.value = 1800 * pitch;
+      ng.gain.setValueAtTime(0.16, t); ng.gain.exponentialRampToValueAtTime(0.0004, t + 0.045);
+      src.connect(hp).connect(ng); routePan(ng, pan); src.start(t, Math.random() * 1.2, 0.05);
+      if (bufs.crack2) grain('crack2', 0.28, 0.07, 0, 1.35 * pitch, 0, 0.7, null, pan);
+    },
     dip() {
       init(); if (!on || !ctx) return;
       ctx.resume();
@@ -1661,6 +1692,7 @@ function advance(dt) {
       if (TOYS[toyName].soap) soapUpdate(dt);
       if (TOYS[toyName].bag) bagUpdate();
       if (TOYS[toyName].yolk) yolkUpdate(dt);
+      if (TOYS[toyName].keyboard) updateKeyboard(dt);
     }
     for (const f of fingers) f.mesh.position.copy(f.c);
     const snd = TOYS[toyName].sound;
@@ -3714,6 +3746,143 @@ function placeAppleStem() {
   for (let i = 0; i < N; i++) if (dirs[i * 3 + 1] > best) { best = dirs[i * 3 + 1]; bi = i; }
   appleStem.position.set(pos[bi * 3], pos[bi * 3 + 1] - 0.01, pos[bi * 3 + 2]);
 }
+
+// 键盘捏捏：机身仍是软泥，键帽是单独的小块，按下回弹，剥壳时可以揭下来
+const KB = { group: new THREE.Group(), keys: [] };
+KB.group.visible = false; scene.add(KB.group);
+const KEY_ROWS = [
+  ['1', '2', '3', '4'],
+  ['Q', 'W', 'E', 'R'],
+  ['A', 'S', 'D', 'F'],
+];
+const KEY_COLORS = [0xffd5e2, 0xffe4b8, 0xd7f0cc, 0xd3e7ff, 0xedd6ff, 0xfff0b0, 0xcaf0ea, 0xffd8c6, 0xe2dbff, 0xffdeee, 0xd6efff, 0xf4e4bc];
+function makeKeyLegend(label, hex) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#' + hex.toString(16).padStart(6, '0');
+  g.fillRect(0, 0, 128, 128);
+  g.fillStyle = 'rgba(255,255,255,.35)';
+  g.fillRect(10, 8, 108, 28);
+  g.fillStyle = '#6b5474';
+  g.font = 'bold 62px "PingFang SC","Microsoft YaHei",sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(label, 64, 74);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+function clearKeyboard() {
+  for (const key of KB.keys) {
+    KB.group.remove(key.mesh);
+    key.mesh.geometry.dispose();
+    for (const m of key.mesh.material) { if (m.map) m.map.dispose(); m.dispose(); }
+  }
+  KB.keys.length = 0;
+  KB.group.visible = false;
+}
+function setupKeyboard(on) {
+  clearKeyboard();
+  if (!on) return;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxY = -Infinity;
+  for (let i = 0; i < N; i++) {
+    minX = Math.min(minX, home[i * 3]); maxX = Math.max(maxX, home[i * 3]);
+    minZ = Math.min(minZ, home[i * 3 + 2]); maxZ = Math.max(maxZ, home[i * 3 + 2]);
+    maxY = Math.max(maxY, home[i * 3 + 1]);
+  }
+  const cols = 4, rows = 3;
+  const insetX = (maxX - minX) * 0.14, insetZ = (maxZ - minZ) * 0.16;
+  const spanX = maxX - minX - insetX * 2, spanZ = maxZ - minZ - insetZ * 2;
+  const keyW = Math.min(spanX / cols, spanZ / rows) * 0.78;
+  const keyH = keyW * 0.42;
+  let index = 0;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const label = KEY_ROWS[r][c];
+    const hex = KEY_COLORS[index];
+    const side = new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.42, clearcoat: 0.28, clearcoatRoughness: 0.3 });
+    const top = new THREE.MeshPhysicalMaterial({ map: makeKeyLegend(label, hex), roughness: 0.36, clearcoat: 0.4, clearcoatRoughness: 0.22 });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(keyW, keyH, keyW * 0.92), [side, side, top, side, side, side]);
+    mesh.castShadow = true;
+    const rx = minX + insetX + (c + 0.5) * spanX / cols;
+    const rz = minZ + insetZ + (r + 0.5) * spanZ / rows;
+    let bind = 0, best = 1e9;
+    for (let i = 0; i < N; i++) {
+      if (maxY - home[i * 3 + 1] > 0.08) continue;
+      const d = (home[i * 3] - rx) ** 2 + (home[i * 3 + 2] - rz) ** 2;
+      if (d < best) { best = d; bind = i; }
+    }
+    const key = { mesh, bind, ox: rx - home[bind * 3], oy: maxY - home[bind * 3 + 1], oz: rz - home[bind * 3 + 2], index, label, press: 0, vel: 0, held: false, popped: false, vx: 0, vy: 0, vz: 0, keyH, top, side, base: new THREE.Color(hex) };
+    mesh.userData.key = key;
+    KB.keys.push(key);
+    KB.group.add(mesh);
+    index++;
+  }
+  KB.group.visible = true;
+  applyKeyboardTempLook();
+  updateKeyboard(0);
+}
+function pickKeyboardKey() {
+  if (!KB.group.visible) return null;
+  KB.group.updateMatrixWorld(true);
+  const live = KB.keys.filter(k => !k.popped).map(k => k.mesh);
+  return raycaster.intersectObjects(live, false)[0] || null;
+}
+function pressKeyboardKey(touch, key) {
+  if (!key || key.popped) return;
+  key.held = true;
+  touch.key = key;
+}
+function releaseKeyboardKey(key) {
+  if (key) key.held = false;
+}
+function popKeyboardKey(key) {
+  if (!key || key.popped) return;
+  key.popped = true; key.held = false; key.press = 0;
+  key.vx = (Math.random() - 0.5) * 1.8;
+  key.vy = 2.1 + Math.random() * 0.5;
+  key.vz = 1.1 + Math.random() * 0.7;
+  sfx.thock(worldToPan(key.mesh.position.x, key.mesh.position.y, key.mesh.position.z), key.index);
+}
+function applyKeyboardTempLook() {
+  if (!KB.group.visible) return;
+  const tn = tempNorm();
+  for (const key of KB.keys) {
+    key.top.roughness = 0.36 + (tn < 0 ? -tn * 0.18 : tn > 0 ? -tn * 0.08 : 0);
+    key.side.roughness = 0.42 + (tn < 0 ? -tn * 0.14 : 0);
+    key.top.color.set(tn < 0 ? 0xeaf4ff : tn > 0 ? 0xfff4ea : 0xffffff);
+    key.side.color.copy(key.base).lerp(new THREE.Color(tn < 0 ? 0xd7ecff : 0xffe2cc), Math.abs(tn) * 0.18);
+  }
+}
+function updateKeyboard(dt) {
+  if (!KB.group.visible) return;
+  const tn = tempNorm();
+  const down = 26 - tn * 6, up = 16 - tn * 4;
+  for (const key of KB.keys) {
+    if (key.popped) {
+      if (dt > 0) {
+        key.vy -= 8.5 * dt;
+        key.mesh.position.x += key.vx * dt;
+        key.mesh.position.y += key.vy * dt;
+        key.mesh.position.z += key.vz * dt;
+        key.mesh.rotation.x += dt * 3.2;
+        key.mesh.rotation.z += dt * 1.6;
+        if (key.mesh.position.y < 0.06) {
+          key.mesh.position.y = 0.06;
+          key.vy *= -0.22; key.vx *= 0.55; key.vz *= 0.55;
+          if (Math.abs(key.vy) < 0.25) key.vy = 0;
+        }
+      }
+      continue;
+    }
+    const target = key.held ? 1 : 0;
+    const speed = key.held ? down : up;
+    if (dt > 0) key.press += (target - key.press) * (1 - Math.exp(-speed * dt));
+    const i = key.bind;
+    const lift = key.keyH * 0.58 + 0.03 + key.oy - key.press * key.keyH * 0.26;
+    key.mesh.position.set(pos[i * 3] + key.ox, pos[i * 3 + 1] + lift, pos[i * 3 + 2] + key.oz);
+    key.mesh.rotation.set(key.press * 0.05, 0, 0);
+  }
+}
 function makeIceTex() {
   return bakeTex(768, 53, () => [255, 246, 226]);
 }
@@ -4055,6 +4224,12 @@ const TOYS = {
     juice: { color: 0xfff1c4, atten: 0xffe2a0, stain: [0.98, 0.93, 0.74] },
     tint: [0.96, 0.9, 0.72], feel: APPLE_FEEL, look: APPLE_LOOK
   },
+  keyboard: {
+    shape: keyboardShape, face: () => makeKeyboardTex(bakeTex),
+    keyboard: true, top: true,
+    tint: [0.9, 0.84, 0.92],
+    look: { roughness: 0.46, clearcoat: 0.35, clearcoatRoughness: 0.28, sheen: 0.2 }
+  },
   diy: {
     shape: crispShape, face: makeClayTex, wax: true, shellColor: 0xfffaf5, clear: 0.35, shellT: 0.058,
     tint: [0.9, 0.8, 0.84], feel: CLAY_FEEL, look: CLAY_LOOK, topping: 'sprinkles'
@@ -4073,6 +4248,7 @@ const DIY_SHAPES = {
   pudding: puddingShape,
   oreo: oreoShape,
   redapple: redAppleShape,
+  keyboard: keyboardShape,
   donut: donutShape,
   egg: eggShape,
 };
@@ -4099,6 +4275,7 @@ function syncDiyToyConfig() {
     shatterAt: cfg.waxLayers === 1 ? 0.13 : cfg.waxLayers === 3 ? 0.21 : 0.17,
     feel: isBurst ? EGG_FEEL : CLAY_FEEL,
     stem: cfg.shape === 'redapple',
+    keyboard: false,
     gloss: false,
     crunch: false,
     peelStrip: false,
@@ -4123,7 +4300,7 @@ function loadToy(name) {
   topMesh.visible = false;
   shell.visible = !!toy.wax; shellDepth.visible = false; iceStick.visible = !!toy.stick; appleStem.visible = !!toy.stem; bag.visible = !!toy.bag; beadMesh.visible = !!toy.beads && !toy.bricks && !toy.bigBeads; brickMesh.visible = !!toy.bricks; BB.mesh.visible = !!toy.bigBeads; if (toy.beads) bear.visible = false; bubMesh.visible = glitMesh.visible = !!toy.fizz; pawMesh.visible = false; for (const g of FIZZ.models || []) g.visible = false; soapMesh.visible = crumbMesh.visible = !!toy.soap; if (toy.soap) bear.visible = false; for (const m of shardMeshes) m.visible = !!toy.fizz;
   { const L = toy.bagLook || [0.16, 0.14, 1]; bag.material.color.set(toy.bagColor || 0xffffff); Object.assign(bag.material, { opacity: L[0], roughness: L[1], clearcoat: L[2], envMapIntensity: L[3] || 1, clearcoatRoughness: L[3] ? 0.02 : 0.08 }); }      // 外面那层皮：不透明度 / 粗糙度 / 清漆
-  if (toy.fluid) { fluidProfile('slime'); slimeReset(); applyFeel(); updateCrackHud(); return; }
+  if (toy.fluid) { setupKeyboard(false); fluidProfile('slime'); slimeReset(); applyFeel(); updateCrackHud(); return; }
   setRest(toy.shape);
   knead.fill(0); geo.attributes.knead.needsUpdate = true; colDir.set(dirs); geo.attributes.colDir.needsUpdate = true;
   applyFeel();
@@ -4137,6 +4314,7 @@ function loadToy(name) {
   if (toy.bag) bagUpdate();
   if (toy.yolk) yolkReset();
   placeAppleStem();
+  setupKeyboard(!!toy.keyboard);
 }
 // ── 首页：每只捏捏先各渲染一张缩略图，点卡片进去玩，“全部捏捏”回到首页 ──
 // 缩略图一张要算一秒左右（要建一遍蜡壳），捏捏多了以后不能再一口气全算完才显示页面：
@@ -4286,6 +4464,7 @@ function setTempMode(mode, withFeedback = true) {
   PRO.tempC = mode === 'chilled' ? -4 : mode === 'warm' ? 36 : 22;
   sfx.setTempNorm(tempNorm());
   applyShellTempLook();
+  applyKeyboardTempLook();
   updateTempUi();
   if (withFeedback) {
     if (mode === 'chilled') {
@@ -4450,7 +4629,7 @@ makeThumbs();
 requestAnimationFrame(frame);
 window.__loaded = true;
 
-window.__nie = { PRO, setTempMode, setTray, openDiyStudio, peelWaxAt, detachShard, shDet, SO, NSO, FIZZ, get volScale() { return volScale; }, stain, knead, colDir, camera, controls, press, q, pos, vel, fingers, get activity() { return activity; }, N, substep, volumeAndGrad, get V0() { return V0; }, loadToy, advance, sfx, waxSt, WAX, shell, YOLK, SL, MCG, sp, sv, slimeStep, slimeSurface, slimeMesh, bondJ, get pairN() { return pairN; } };
+window.__nie = { PRO, setTempMode, setTray, openDiyStudio, peelWaxAt, detachShard, shDet, SO, NSO, FIZZ, get volScale() { return volScale; }, stain, knead, colDir, camera, controls, press, q, pos, vel, fingers, get activity() { return activity; }, N, substep, volumeAndGrad, get V0() { return V0; }, loadToy, advance, sfx, waxSt, WAX, shell, YOLK, SL, MCG, sp, sv, slimeStep, slimeSurface, slimeMesh, bondJ, get pairN() { return pairN; }, keyboardInfo() { return KB.keys.map(k => { const p = k.mesh.position.clone().project(camera); return { label: k.label, press: k.press, held: k.held, popped: k.popped, x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight }; }); } };
 </script>
 </body>
 </html>

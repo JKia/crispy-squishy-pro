@@ -194,6 +194,12 @@
         <button data-val="sweetpotato">烤红薯</button>
         <button data-val="pineapple">菠萝包</button>
         <button data-val="peach">白桃</button>
+        <button data-val="tanghulu">糖葫芦</button>
+        <button data-val="daifuku">草莓大福</button>
+        <button data-val="mangomochi">芒果糯米糍</button>
+        <button data-val="matcha">抹茶麻薯</button>
+        <button data-val="pudding">焦糖布丁</button>
+        <button data-val="oreo">奥利奥冰淇淋</button>
         <button data-val="donut">甜甜圈</button>
         <button data-val="egg">流心蛋</button>
       </div>
@@ -275,9 +281,15 @@
   <section>
     <h2>脆皮捏捏 <small>支持击穿阻力 · 碎片真脱落 · 冷藏更脆 · 剥壳玩法</small></h2>
     <div class="grid big">
-      <button class="card glass" data-toy="sweetpotato" data-name="流心烤红薯"><span class="badge-new">NEW</span><span class="thumb"></span><b>流心烤红薯</b></button>
-      <button class="card glass" data-toy="pineapple" data-name="酥皮菠萝包"><span class="badge-new">NEW</span><span class="thumb"></span><b>酥皮菠萝包</b></button>
-      <button class="card glass" data-toy="peach" data-name="爆浆白桃"><span class="badge-new">NEW</span><span class="thumb"></span><b>爆浆白桃</b></button>
+      <button class="card glass" data-toy="tanghulu" data-name="糖葫芦"><span class="badge-new">NEW</span><span class="thumb"></span><b>糖葫芦</b></button>
+      <button class="card glass" data-toy="daifuku" data-name="草莓大福"><span class="badge-new">NEW</span><span class="thumb"></span><b>草莓大福</b></button>
+      <button class="card glass" data-toy="mangomochi" data-name="芒果糯米糍"><span class="badge-new">NEW</span><span class="thumb"></span><b>芒果糯米糍</b></button>
+      <button class="card glass" data-toy="matcha" data-name="抹茶麻薯"><span class="badge-new">NEW</span><span class="thumb"></span><b>抹茶麻薯</b></button>
+      <button class="card glass" data-toy="pudding" data-name="焦糖布丁"><span class="badge-new">NEW</span><span class="thumb"></span><b>焦糖布丁</b></button>
+      <button class="card glass" data-toy="oreo" data-name="奥利奥冰淇淋"><span class="badge-new">NEW</span><span class="thumb"></span><b>奥利奥冰淇淋</b></button>
+      <button class="card glass" data-toy="sweetpotato" data-name="流心烤红薯"><span class="thumb"></span><b>流心烤红薯</b></button>
+      <button class="card glass" data-toy="pineapple" data-name="酥皮菠萝包"><span class="thumb"></span><b>酥皮菠萝包</b></button>
+      <button class="card glass" data-toy="peach" data-name="爆浆白桃"><span class="thumb"></span><b>爆浆白桃</b></button>
       <button class="card glass" data-toy="crisp" data-name="脆皮捏捏"><span class="thumb"></span><b>脆皮捏捏</b></button>
       <button class="card glass" data-toy="layer" data-name="多层脆皮捏捏"><span class="thumb"></span><b>多层脆皮捏捏</b></button>
       <button class="card glass" data-toy="burger" data-name="汉堡捏捏"><span class="thumb"></span><b>汉堡捏捏</b></button>
@@ -352,6 +364,12 @@ import {
   sweetPotatoShape, sweetPotatoShellGrad, makeSweetPotatoTex,
   pineappleBunShape, pineappleShellGrad, makePineappleTex,
   peachShape, peachShellGrad, makePeachTex,
+  tanghuluShape, tanghuluShellGrad, makeTanghuluTex,
+  daifukuShape, daifukuShellGrad, makeDaifukuTex,
+  mangoMochiShape, mangoMochiShellGrad, makeMangoMochiTex,
+  matchaShape, matchaShellGrad, makeMatchaTex,
+  puddingShape, puddingShellGrad, makePuddingTex,
+  oreoShape, oreoShellGrad, makeOreoTex,
   DIY_DEFAULTS, makeCustomClayTex
 } from './js/tray-and-toys.js';
 import { createRecorder } from './js/recorder.js';
@@ -3952,6 +3970,42 @@ const TOYS = {
     juice: { color: 0xff8fab, atten: 0xff6b8b, stain: [1.0, 0.38, 0.54] },
     tint: [1.0, 0.78, 0.84], feel: EGG_FEEL, look: CLAY_LOOK
   },
+  tanghulu: {
+    shape: tanghuluShape, face: () => makeTanghuluTex(bakeTex),
+    wax: true, yolk: true, shellColor: 0xffffff, shellGrad: tanghuluShellGrad, clear: 0.42, shellT: 0.058,
+    juice: { color: 0xd42a38, atten: 0xb01828, stain: [0.82, 0.12, 0.16] },
+    tint: [0.92, 0.42, 0.4], feel: EGG_FEEL, look: CLAY_LOOK
+  },
+  daifuku: {
+    shape: daifukuShape, face: () => makeDaifukuTex(bakeTex),
+    wax: true, yolk: true, shellColor: 0xffffff, shellGrad: daifukuShellGrad, clear: 0.5, shellT: 0.06,
+    juice: { color: 0xff6b8a, atten: 0xff4d72, stain: [1.0, 0.36, 0.5] },
+    tint: [1.0, 0.82, 0.86], feel: EGG_FEEL, look: CLAY_LOOK
+  },
+  mangomochi: {
+    shape: mangoMochiShape, face: () => makeMangoMochiTex(bakeTex),
+    wax: true, yolk: true, shellColor: 0xffffff, shellGrad: mangoMochiShellGrad, clear: 0.38, shellT: 0.062,
+    juice: { fluid: 'cream', color: 0xffb024, atten: 0xff9a10, stain: [1.0, 0.62, 0.12] },
+    tint: [1.0, 0.9, 0.62], feel: EGG_FEEL, look: CLAY_LOOK
+  },
+  matcha: {
+    shape: matchaShape, face: () => makeMatchaTex(bakeTex),
+    wax: true, yolk: true, shellColor: 0xffffff, shellGrad: matchaShellGrad, shellT: 0.064,
+    juice: { fluid: 'cream', color: 0x6b2e28, atten: 0x4a1c18, stain: [0.38, 0.14, 0.12] },
+    tint: [0.62, 0.78, 0.48], feel: EGG_FEEL, look: CLAY_LOOK
+  },
+  pudding: {
+    shape: puddingShape, face: () => makePuddingTex(bakeTex),
+    wax: true, yolk: true, shellColor: 0xffffff, shellGrad: puddingShellGrad, clear: 0.28, shellT: 0.056,
+    juice: { fluid: 'cream', color: 0xf0c56a, atten: 0xe0a83a, stain: [0.92, 0.68, 0.28] },
+    tint: [0.98, 0.88, 0.62], feel: EGG_FEEL, look: CLAY_LOOK
+  },
+  oreo: {
+    shape: oreoShape, face: () => makeOreoTex(bakeTex),
+    wax: true, yolk: true, shellColor: 0xffffff, shellGrad: oreoShellGrad, shellT: 0.066,
+    juice: { fluid: 'cream', color: 0xf4efe6, atten: 0xe8e0d4, stain: [0.92, 0.9, 0.86] },
+    tint: [0.86, 0.84, 0.82], feel: EGG_FEEL, look: CLAY_LOOK
+  },
   diy: {
     shape: crispShape, face: makeClayTex, wax: true, shellColor: 0xfffaf5, clear: 0.35, shellT: 0.058,
     tint: [0.9, 0.8, 0.84], feel: CLAY_FEEL, look: CLAY_LOOK, topping: 'sprinkles'
@@ -3963,6 +4017,12 @@ const DIY_SHAPES = {
   sweetpotato: sweetPotatoShape,
   pineapple: pineappleBunShape,
   peach: peachShape,
+  tanghulu: tanghuluShape,
+  daifuku: daifukuShape,
+  mangomochi: mangoMochiShape,
+  matcha: matchaShape,
+  pudding: puddingShape,
+  oreo: oreoShape,
   donut: donutShape,
   egg: eggShape,
 };

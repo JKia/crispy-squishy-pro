@@ -433,9 +433,57 @@ export function makeOreoTex(bakeTex) {
   });
 }
 
+// 10) 苹果捏捏：整颗苹果，肩宽底收，顶上果窝、底下萼洼
+export function redAppleShape(x, y, z) {
+  const hl = Math.hypot(x, z) || 1e-4;
+  const az = Math.atan2(x, z);
+  const lat = Math.max(-1, Math.min(1, y));
+  const t = (lat + 1) / 2;                         // 0 底部 → 1 顶部
+  // 苹果侧面：底部收、肩部最宽、顶部再收进果窝
+  let R = 0.46 + 0.66 * Math.sin(Math.PI * Math.pow(t, 1.05));
+  R *= 1 + 0.03 * Math.cos(5 * az + 0.3);
+  const well = sm01((lat - 0.28) / 0.72) * Math.exp(-(x * x + z * z) / 0.07);
+  R *= 1 - 0.22 * well;
+  const calyx = sm01((-lat - 0.48) / 0.52) * Math.exp(-(x * x + z * z) / 0.045);
+  const sepal = calyx * Math.pow(Math.max(0, Math.cos(5 * az)), 2.4);
+  R *= 1 - 0.08 * calyx + 0.05 * sepal;
+  let Y = lat * 1.2 - 0.28 * well + 0.08 * calyx - 0.025 * sepal;
+  Y = flattenBase(Y, 0.62, 0.014);
+  return [(x / hl) * R, Y, (z / hl) * R];
+}
+
+export function redAppleShellGrad(x, y, z) {
+  const lin = c => c.map(v => Math.pow(Math.max(0.01, Math.min(1, v)), 2.2));
+  const az = Math.atan2(x, z);
+  const stripe = 0.5 + 0.5 * Math.sin(az * 16 + y * 2.4);
+  const fine = 0.5 + 0.5 * Math.sin(az * 37 - y * 5.5);
+  const shade = sm01((0.15 - z) / 1.1);
+  const blush = sm01((y - 0.15) / 0.9);
+  const bottom = sm01((0.55 - y) / 0.7);
+  // 深红 → 红，底部和背光面带黄绿斑
+  let r = 0.78 - 0.1 * blush + 0.08 * stripe + 0.18 * bottom;
+  let g = 0.1 + 0.06 * stripe + 0.28 * bottom * (0.45 + 0.55 * shade) + 0.04 * fine;
+  let b = 0.08 + 0.03 * stripe + 0.06 * bottom;
+  const speck = Math.sin(x * 53.1 + z * 29.7) * Math.sin(y * 47.3 + x * 17.9);
+  if (speck > 0.9) { r = Math.min(1, r + 0.22); g = Math.min(1, g + 0.18); b = Math.min(1, b + 0.1); }
+  const well = sm01((y - 0.95) / 0.35) * Math.exp(-(x * x + z * z) / 0.08);
+  r -= 0.18 * well; g -= 0.04 * well;
+  return lin([r, g, b]);
+}
+
+export function makeRedAppleTex(bakeTex) {
+  return bakeTex(512, 151, (dx, dy, dz) => {
+    const v = 0.5 + 0.5 * Math.sin(dx * 11 + dy * 8) * Math.cos(dz * 9);
+    const r = Math.hypot(dx, dz);
+    const core = sm01((0.26 - r) / 0.26) * sm01((0.42 - Math.abs(dy)) / 0.42);
+    // 乳白果肉，中心只留很淡的果核暗示，避免透过果皮看见深色籽
+    return [250 - 8 * v - 10 * core, 242 - 10 * v - 16 * core, 214 - 12 * v - 28 * core];
+  });
+}
+
 // ───────────────────────── DIY 工坊自定义配方工厂 ─────────────────────────
 export const DIY_DEFAULTS = {
-  shape: 'crisp',        // crisp | sweetpotato | pineapple | peach | tanghulu | daifuku | mangomochi | matcha | pudding | oreo | egg | donut
+  shape: 'crisp',        // crisp | sweetpotato | pineapple | peach | tanghulu | daifuku | mangomochi | matcha | pudding | oreo | redapple | egg | donut
   coreColor: '#ff96b2',  // 内芯主色
   marbleColor: '#fff0c8',// 混色副色（选大理石时生效）
   coreStyle: 'marble',   // solid | marble | burst

@@ -4,19 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#f7e7f4">
+<meta name="theme-color" content="#fbe3f1">
 <title>射箭穿捏捏 · 脆皮捏捏 Pro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Sans+SC:wght@500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/archery.css">
 <script type="importmap">
 {
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
   }
 }
 </script>
 </head>
 <body>
 <canvas id="stage"></canvas>
+<div id="load">正在摆好一千只捏捏…</div>
 <a id="back" href="index.html">返回捏捏</a>
 <div id="hud">
   <div class="label">已穿透</div>

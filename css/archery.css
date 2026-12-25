@@ -29,6 +29,25 @@ canvas#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: bl
   font-family: "ZCOOL KuaiLe", "Noto Sans SC", sans-serif;
   font-size: 58px; line-height: 1; color: #5b4660;
   text-shadow: 0 6px 18px rgba(255,255,255,.85);
+  transform-origin: 50% 60%;
+}
+#score.bump { animation: scoreBump .2s cubic-bezier(.2, 1.4, .3, 1); }
+@keyframes scoreBump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+#hitPop {
+  position: absolute; left: 50%; top: 62px; transform: translate(-50%, 8px) scale(.7);
+  font-family: "ZCOOL KuaiLe", "Noto Sans SC", sans-serif;
+  font-size: 22px; color: #e0527a; opacity: 0; pointer-events: none;
+  text-shadow: 0 4px 12px rgba(255,255,255,.9);
+}
+#hitPop.on { animation: hitPop .34s ease-out forwards; }
+@keyframes hitPop {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(.6); }
+  30% { opacity: 1; transform: translate(-50%, -6px) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -22px) scale(1); }
 }
 #hint {
   position: fixed; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 4;

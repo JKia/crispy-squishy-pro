@@ -503,6 +503,13 @@ function bake(shape, id, segW, segH) {
   };
 }
 
+function skinOf(id, shape) {
+  const q = shape(0.16, 0.32, 0.1);
+  const c = colorOf(id, 0.16, 0.32, 0.1, q);
+  const enc = v => Math.round(Math.pow(Math.min(1, Math.max(0, v)), 1 / 2.2) * 255);
+  return (enc(c[0]) << 16) | (enc(c[1]) << 8) | enc(c[2]);
+}
+
 export function buildStyleLibrary(mobile) {
   const hiW = mobile ? 12 : 16, hiH = mobile ? 9 : 12;
   const loW = mobile ? 7 : 8, loH = mobile ? 5 : 6;
@@ -518,6 +525,7 @@ export function buildStyleLibrary(mobile) {
       height: hi.height,
       halfX: hi.halfX,
       fill: FILL[def.id] || 0xffd0dc,
+      skin: skinOf(def.id, def.shape),
       look,
     };
   });

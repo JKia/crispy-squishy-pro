@@ -253,29 +253,45 @@ function writeSquish(s, time) {
   const batch = batches[s.styleIndex];
   const breath = s.pierced ? 0 : Math.sin(time * 2.1 + s.phase) * 0.035;
   const pop = s.pierced ? s.pop : 0;
-  const sx = 1 + breath * 0.6 + pop * 0.28;
-  const sy = 1 - breath + (s.pierced ? -0.62 * Math.min(1, pop * 1.4) : 0);
-  const sz = 1 + breath * 0.6 + pop * 0.28;
+  let sx = 1 + breath * 0.6;
+  let sy = 1 - breath;
+  let sz = 1 + breath * 0.6;
+  if (s.pierced) {
+    if (pop < 0.16) {
+      const t = pop / 0.16;
+      sx = sz = 1 + t * 0.28;
+      sy = 1 - t * 0.5;
+    } else if (pop < 0.32) {
+      const t = (pop - 0.16) / 0.16;
+      sx = sz = 1.28 + t * 0.12;
+      sy = 0.5 + t * 0.55;
+    } else {
+      const t = Math.min(1, (pop - 0.32) / 0.4);
+      sx = sz = 1.4 * (1 - t) + 0.55;
+      sy = 1.05 * (1 - t) + 0.07;
+    }
+  }
   dummy.position.set(s.x, 0.01, s.z);
   dummy.rotation.set(0, s.yaw, s.pierced ? pop * 0.15 : Math.sin(time * 1.4 + s.phase) * 0.03);
-  dummy.scale.set(Math.max(0.08, sx), Math.max(0.12, sy), Math.max(0.08, sz));
+  dummy.scale.set(Math.max(0.08, sx), Math.max(s.pierced ? 0.06 : 0.12, sy), Math.max(0.08, sz));
   dummy.updateMatrix();
 
     const near = s.z < camera.position.z + 1 && s.z > camera.position.z - 9;
-  if (s.pierced && pop > 0.35) {
+  if (s.pierced && pop >= 1) {
+    dummy.scale.set(0.62, 0.07, 0.62);
+    dummy.position.y = 0.012;
+    dummy.updateMatrix();
     hideInstance(batch.hi, s.slot);
-    hideInstance(batch.lo, s.slot);
-    batch.burst.setMatrixAt(s.slot, dummy.matrix);
+    batch.lo.setMatrixAt(s.slot, dummy.matrix);
+    hideInstance(batch.burst, s.slot);
   } else if (near) {
     batch.hi.setMatrixAt(s.slot, dummy.matrix);
     hideInstance(batch.lo, s.slot);
-    if (s.pierced) batch.burst.setMatrixAt(s.slot, dummy.matrix);
-    else hideInstance(batch.burst, s.slot);
+    hideInstance(batch.burst, s.slot);
   } else {
     hideInstance(batch.hi, s.slot);
     batch.lo.setMatrixAt(s.slot, dummy.matrix);
-    if (s.pierced) batch.burst.setMatrixAt(s.slot, dummy.matrix);
-    else hideInstance(batch.burst, s.slot);
+    hideInstance(batch.burst, s.slot);
   }
 
   dummy.position.set(s.x, 0.012, s.z);
@@ -302,7 +318,7 @@ function placeExtra(mesh, slot, x, y, z, sx, sy, sz, hide) {
 }
 
 function writeExtras(s) {
-  const hide = s.pierced && s.pop > 0.2;
+  const hide = s.pierced;
   const id = library[s.styleIndex].id;
   if (id === 'redapple') {
     const slot = extraIndex.apple.indexOf(s.i);
@@ -447,17 +463,179 @@ const trailPts = [];
 const glow = new THREE.PointLight(0xffd27a, 0, 3.2, 2);
 scene.add(glow);
 
-const PCOUNT = mobile ? 140 : 220;
-const pGeo = new THREE.BufferGeometry();
-const pPos = new Float32Array(PCOUNT * 3);
-const pCol = new Float32Array(PCOUNT * 3);
-pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
-const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({
-  size: 0.09, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false,
-}));
-scene.add(particles);
-const bits = Array.from({ length: PCOUNT }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 1, g: 0.7, b: 0.8 }));
+const SHARD_N = mobile ? 160 : 240;
+const DROP_N = mobile ? 180 : 280;
+const shardMesh = new THREE.InstancedMesh(
+  new THREE.TetrahedronGeometry(0.11, 0),
+  new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.38, metalness: 0.02, flatShading: true }),
+  SHARD_N
+);
+const dropMesh = new THREE.InstancedMesh(
+  new THREE.SphereGeometry(0.05, 6, 5),
+  new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, metalness: 0.02, transparent: true, opacity: 0.94 }),
+  DROP_N
+);
+for (const mesh of [shardMesh, dropMesh]) {
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mesh.count * 3), 3);
+  scene.add(mesh);
+}
+const shards = Array.from({ length: SHARD_N }, () => ({ life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, sx: 0, sy: 0, sz: 0, scale: 1 }));
+const drops = Array.from({ length: DROP_N }, () => ({ life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, scale: 1 }));
+let shardCursor = 0;
+let dropCursor = 0;
+const tint = new THREE.Color();
+
+function hidePool(mesh, i) {
+  dummy.position.set(0, -30, 0);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.setScalar(0);
+  dummy.updateMatrix();
+  mesh.setMatrixAt(i, dummy.matrix);
+}
+for (let i = 0; i < SHARD_N; i++) hidePool(shardMesh, i);
+for (let i = 0; i < DROP_N; i++) hidePool(dropMesh, i);
+
+const hitRings = Array.from({ length: 7 }, () => {
+  const mesh = new THREE.Mesh(
+    new THREE.RingGeometry(0.16, 0.3, 22),
+    new THREE.MeshBasicMaterial({ color: 0xfff7ef, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.visible = false;
+  scene.add(mesh);
+  return { mesh, life: 0 };
+});
+const hitFlashes = Array.from({ length: 5 }, () => {
+  const mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 10, 8),
+    new THREE.MeshBasicMaterial({ color: 0xfff1c8, transparent: true, opacity: 0, depthWrite: false })
+  );
+  mesh.visible = false;
+  scene.add(mesh);
+  return { mesh, life: 0 };
+});
+let ringCursor = 0;
+let flashCursor = 0;
+
+function spawnHitFx(s) {
+  const style = library[s.styleIndex];
+  const skin = style.skin;
+  const fill = style.fill;
+  const shardCount = mobile ? 5 : 7;
+  const dropCount = mobile ? 7 : 10;
+  for (let n = 0; n < shardCount; n++) {
+    const i = shardCursor++ % SHARD_N;
+    const bit = shards[i];
+    const ang = (n / shardCount) * Math.PI * 2 + Math.random() * 0.4;
+    bit.life = bit.max = 0.55 + Math.random() * 0.28;
+    bit.x = s.x + Math.cos(ang) * s.r * 0.25;
+    bit.y = s.h * 0.45;
+    bit.z = s.z + Math.sin(ang) * s.r * 0.25;
+    bit.vx = Math.cos(ang) * (1.6 + Math.random() * 1.8);
+    bit.vy = 1.8 + Math.random() * 2.4;
+    bit.vz = Math.sin(ang) * (1.6 + Math.random() * 1.8);
+    bit.rx = Math.random() * 6; bit.ry = Math.random() * 6; bit.rz = Math.random() * 6;
+    bit.sx = (Math.random() - 0.5) * 10;
+    bit.sy = (Math.random() - 0.5) * 10;
+    bit.sz = (Math.random() - 0.5) * 10;
+    bit.scale = 0.95 + Math.random() * 0.85;
+    tint.set(skin);
+    shardMesh.setColorAt(i, tint);
+  }
+  for (let n = 0; n < dropCount; n++) {
+    const i = dropCursor++ % DROP_N;
+    const bit = drops[i];
+    const ang = Math.random() * Math.PI * 2;
+    bit.life = bit.max = 0.38 + Math.random() * 0.28;
+    bit.x = s.x; bit.y = s.h * 0.5; bit.z = s.z;
+    bit.vx = Math.cos(ang) * (0.8 + Math.random() * 2.2);
+    bit.vy = 1.4 + Math.random() * 2.8;
+    bit.vz = Math.sin(ang) * (0.8 + Math.random() * 2.2);
+    bit.scale = 0.8 + Math.random() * 1.05;
+    tint.set(fill);
+    dropMesh.setColorAt(i, tint);
+  }
+  if (shardMesh.instanceColor) shardMesh.instanceColor.needsUpdate = true;
+  if (dropMesh.instanceColor) dropMesh.instanceColor.needsUpdate = true;
+
+  const ringSlot = hitRings[ringCursor++ % hitRings.length];
+  ringSlot.life = 0.28;
+  ringSlot.mesh.visible = true;
+  ringSlot.mesh.position.set(s.x, 0.05, s.z);
+  ringSlot.mesh.scale.setScalar(0.7);
+  ringSlot.mesh.material.opacity = 0.95;
+  ringSlot.mesh.material.color.set(fill);
+
+  const flashSlot = hitFlashes[flashCursor++ % hitFlashes.length];
+  flashSlot.life = 0.12;
+  flashSlot.mesh.visible = true;
+  flashSlot.mesh.position.set(s.x, s.h * 0.55, s.z);
+  flashSlot.mesh.scale.setScalar(0.6);
+  flashSlot.mesh.material.opacity = 0.85;
+  flashSlot.mesh.material.color.set(fill);
+}
+
+function updateHitFx(dt) {
+  for (let i = 0; i < SHARD_N; i++) {
+    const bit = shards[i];
+    if (bit.life <= 0) continue;
+    bit.life -= dt;
+    bit.vy -= 7.5 * dt;
+    bit.x += bit.vx * dt; bit.y += bit.vy * dt; bit.z += bit.vz * dt;
+    bit.rx += bit.sx * dt; bit.ry += bit.sy * dt; bit.rz += bit.sz * dt;
+    if (bit.y < 0.03) { bit.y = 0.03; bit.vy *= -0.28; bit.vx *= 0.72; bit.vz *= 0.72; }
+    if (bit.life <= 0) { hidePool(shardMesh, i); continue; }
+    const fade = Math.min(1, bit.life / 0.18);
+    dummy.position.set(bit.x, bit.y, bit.z);
+    dummy.rotation.set(bit.rx, bit.ry, bit.rz);
+    dummy.scale.setScalar(bit.scale * fade);
+    dummy.updateMatrix();
+    shardMesh.setMatrixAt(i, dummy.matrix);
+  }
+  for (let i = 0; i < DROP_N; i++) {
+    const bit = drops[i];
+    if (bit.life <= 0) continue;
+    bit.life -= dt;
+    bit.vy -= 8.2 * dt;
+    bit.x += bit.vx * dt; bit.y += bit.vy * dt; bit.z += bit.vz * dt;
+    if (bit.life <= 0 || bit.y < -0.05) { bit.life = 0; hidePool(dropMesh, i); continue; }
+    const fade = Math.min(1, bit.life / 0.14);
+    dummy.position.set(bit.x, bit.y, bit.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(bit.scale * fade);
+    dummy.updateMatrix();
+    dropMesh.setMatrixAt(i, dummy.matrix);
+  }
+  shardMesh.instanceMatrix.needsUpdate = true;
+  dropMesh.instanceMatrix.needsUpdate = true;
+  for (const slot of hitRings) {
+    if (slot.life <= 0) continue;
+    slot.life -= dt;
+    const t = 1 - Math.max(0, slot.life) / 0.28;
+    slot.mesh.scale.setScalar(0.7 + t * 2.4);
+    slot.mesh.material.opacity = Math.max(0, slot.life / 0.28) * 0.9;
+    if (slot.life <= 0) slot.mesh.visible = false;
+  }
+  for (const slot of hitFlashes) {
+    if (slot.life <= 0) continue;
+    slot.life -= dt;
+    const t = 1 - Math.max(0, slot.life) / 0.12;
+    slot.mesh.scale.setScalar(0.6 + t * 1.8);
+    slot.mesh.material.opacity = Math.max(0, slot.life / 0.12) * 0.8;
+    if (slot.life <= 0) slot.mesh.visible = false;
+  }
+}
+
+function clearHitFx() {
+  for (let i = 0; i < SHARD_N; i++) { shards[i].life = 0; hidePool(shardMesh, i); }
+  for (let i = 0; i < DROP_N; i++) { drops[i].life = 0; hidePool(dropMesh, i); }
+  shardMesh.instanceMatrix.needsUpdate = true;
+  dropMesh.instanceMatrix.needsUpdate = true;
+  for (const slot of hitRings) { slot.life = 0; slot.mesh.visible = false; }
+  for (const slot of hitFlashes) { slot.life = 0; slot.mesh.visible = false; }
+}
 
 const ring = new THREE.Mesh(
   new THREE.RingGeometry(0.35, 0.58, 48),
@@ -478,21 +656,79 @@ const sounds = {
   squish: new Audio('sounds/squish.mp3'),
   shatter: new Audio('sounds/shatter.mp3'),
 };
-let lastSound = 0;
-function playPop() {
+const hitAudio = { ctx: null, bufs: {}, last: 0, loading: false };
+function hitContext() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  if (!hitAudio.ctx) hitAudio.ctx = playWhoosh.ctx || new Ctx();
+  playWhoosh.ctx = hitAudio.ctx;
+  if (hitAudio.ctx.state === 'suspended') hitAudio.ctx.resume().catch(() => {});
+  return hitAudio.ctx;
+}
+function loadHitSounds() {
+  const SND = window.NIE_SOUNDS;
+  const ctx = hitContext();
+  if (!SND || !ctx || hitAudio.loading) return;
+  hitAudio.loading = true;
+  for (const name of ['crack1', 'crack2', 'pop', 'squish', 'slime']) {
+    SND.load(name).then(ab => ctx.decodeAudioData(ab.slice(0))).then(buf => { hitAudio.bufs[name] = buf; }).catch(() => {});
+  }
+}
+function playGrain(name, vol, pitch, maxDur) {
+  const ctx = hitAudio.ctx;
+  const buf = hitAudio.bufs[name];
+  const SND = window.NIE_SOUNDS;
+  if (!ctx || !buf || !SND) return false;
+  const marks = SND.meta[name].on;
+  if (!marks.length) return false;
+  const mark = marks[(Math.random() * marks.length) | 0];
+  const dur = Math.min(mark[1], maxDur);
+  const src = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  src.buffer = buf;
+  src.playbackRate.value = pitch;
+  const t = ctx.currentTime;
+  const amp = vol / Math.max(0.08, mark[2]);
+  gain.gain.setValueAtTime(amp, t);
+  gain.gain.setValueAtTime(amp, t + dur / pitch * 0.65);
+  gain.gain.linearRampToValueAtTime(0.0001, t + dur / pitch);
+  src.connect(gain).connect(ctx.destination);
+  src.start(t, mark[0], dur + 0.02);
+  return true;
+}
+function playHit(combo) {
   const now = performance.now();
-  if (now - lastSound < 36) return;
-  lastSound = now;
-  const src = Math.random() < 0.5 ? sounds.pop : sounds.crack;
-  const node = src.cloneNode();
-  node.volume = 0.42;
-  node.playbackRate = 0.92 + Math.random() * 0.28;
-  node.play().catch(() => {});
+  if (now - hitAudio.last < 46) return;
+  hitAudio.last = now;
+  hitContext();
+  const rise = Math.min(0.42, combo * 0.0035);
+  const pitch = 0.94 + rise + Math.random() * 0.1;
+  const crunch = Math.random() < 0.5 ? 'crack1' : 'crack2';
+  const played = playGrain(crunch, 0.34, pitch, 0.14) && playGrain(Math.random() < 0.5 ? 'squish' : 'slime', 0.22, pitch * 0.96, 0.16);
+  if (!played) {
+    const src = Math.random() < 0.5 ? sounds.pop : sounds.crack;
+    const node = src.cloneNode();
+    node.volume = 0.4;
+    node.playbackRate = pitch;
+    node.play().catch(() => {});
+  }
 }
 function playBig() {
   const node = sounds.shatter.cloneNode();
   node.volume = 0.5;
   node.play().catch(() => {});
+}
+let lastVibe = 0;
+const hitPop = document.getElementById('hitPop');
+function popScore(combo) {
+  scoreEl.textContent = String(combo);
+  scoreEl.classList.remove('bump');
+  void scoreEl.offsetWidth;
+  scoreEl.classList.add('bump');
+  hitPop.textContent = combo >= 10 && combo % 10 === 0 ? '连击 ' + combo : '+1';
+  hitPop.classList.remove('on');
+  void hitPop.offsetWidth;
+  hitPop.classList.add('on');
 }
 
 let phase = 'aim';
@@ -600,6 +836,9 @@ function resetRun() {
   trailPts.length = 0;
   glow.intensity = 0;
   placeAimArrow(0);
+  clearHitFx();
+  hitPop.classList.remove('on');
+  scoreEl.classList.remove('bump');
   banner.classList.remove('on');
   legend.classList.remove('on');
   endEl.classList.remove('on');
@@ -613,20 +852,6 @@ function resetRun() {
 }
 resetRun();
 
-function burst(s) {
-  let spawned = 0;
-  fillColor.set(library[s.styleIndex].fill);
-  for (const bit of bits) {
-    if (bit.life > 0) continue;
-    bit.life = 0.42 + Math.random() * 0.28;
-    bit.x = s.x; bit.y = s.h * 0.45; bit.z = s.z;
-    bit.vx = (Math.random() - 0.5) * 2.6;
-    bit.vy = 1.3 + Math.random() * 2.4;
-    bit.vz = (Math.random() - 0.5) * 2.6;
-    bit.r = fillColor.r; bit.g = fillColor.g; bit.b = fillColor.b;
-    if (++spawned >= 7) break;
-  }
-}
 
 function showBanner(level, title, sub) {
   banner.dataset.level = String(level);
@@ -667,16 +892,6 @@ function triggerMilestone(n) {
     flash.style.opacity = '1';
     flashTimer = 0.5;
     spawnConfetti();
-    for (let k = 0; k < 46; k++) {
-      const bit = bits.find(b => b.life <= 0);
-      if (!bit) break;
-      bit.life = 1.15;
-      bit.x = arrowPos.x; bit.y = 1.1; bit.z = arrowPos.z;
-      bit.vx = (Math.random() - 0.5) * 6;
-      bit.vy = 2 + Math.random() * 5;
-      bit.vz = (Math.random() - 0.5) * 6;
-      bit.r = Math.random(); bit.g = Math.random(); bit.b = Math.random();
-    }
     showBanner(400, '彩带爆开', '四百只，场面开始热闹了');
   } else if (n === 800) {
     zoomPulse = 1.25;
@@ -721,10 +936,15 @@ function pierce(i) {
   s.pierced = true;
   s.pop = 0.001;
   score++;
-  scoreEl.textContent = String(score);
-  burst(s);
-  playPop();
-  if (score % 8 === 0) navigator.vibrate?.(8);
+  popScore(score);
+  spawnHitFx(s);
+  playHit(score);
+  shake = Math.min(1.15, Math.max(shake, 0.2 + Math.min(0.5, score / 160)));
+  const now = performance.now();
+  if (now - lastVibe > 64) {
+    lastVibe = now;
+    navigator.vibrate?.(score > 40 ? 14 : 10);
+  }
   if (MILESTONES.includes(score)) triggerMilestone(score);
 }
 
@@ -758,9 +978,11 @@ function fire(forcePerfect) {
   aimDot.visible = false;
   glow.intensity = 1.3;
   glow.position.copy(arrowPos);
-  camera.position.set(0.12, 1.22, arrowPos.z + 3.05);
+  camera.position.set(0.16, 1.92, arrowPos.z + 4.25);
   hint.style.display = 'none';
   navigator.vibrate?.(12);
+  hitContext();
+  loadHitSounds();
   playWhoosh();
 }
 
@@ -820,16 +1042,18 @@ function updateFlight(dt) {
 function updateCamera(dt) {
   const flying = phase === 'fly' || phase === 'end' || phase === 'celebrate';
   const aimCam = new THREE.Vector3(innerWidth < innerHeight ? 0.42 : 1.22, innerWidth < innerHeight ? 1.32 : 0.78, innerWidth < innerHeight ? 4.55 : 3.25);
-  const flyCam = new THREE.Vector3(arrowPos.x * 0.12 + 0.28, 1.08 + zoomPulse * 0.16, arrowPos.z + 2.45);
-  const target = flying ? flyCam : aimCam;
-  camera.position.lerp(target, flying ? 1 - Math.exp(-7 * dt) : 1 - Math.exp(-4.2 * dt));
-  if (shake > 0) {
-    camera.position.x += (Math.random() - 0.5) * shake * 0.08;
-    camera.position.y += (Math.random() - 0.5) * shake * 0.05;
-    shake = Math.max(0, shake - dt * 1.4);
+  if (flying) {
+    camera.position.set(arrowPos.x * 0.1 + 0.18, 1.92 + zoomPulse * 0.16, arrowPos.z + 4.25);
+  } else {
+    camera.position.lerp(aimCam, 1 - Math.exp(-4.2 * dt));
   }
-  const lookZ = flying ? arrowPos.z - 0.7 : -2.0;
-  camera.lookAt(flying ? arrowPos.x * 0.1 : 0.02, flying ? 0.34 : 0.36, lookZ);
+  if (shake > 0) {
+    camera.position.x += (Math.random() - 0.5) * shake * 0.11;
+    camera.position.y += (Math.random() - 0.5) * shake * 0.07;
+    shake = Math.max(0, shake - dt * 2.4);
+  }
+  const lookZ = flying ? arrowPos.z - 0.15 : -2.0;
+  camera.lookAt(flying ? arrowPos.x * 0.08 : 0.02, flying ? 0.22 : 0.36, lookZ);
   zoomPulse = Math.max(0, zoomPulse - dt * 0.8);
   key.position.set(camera.position.x - 3.2, 6.4, camera.position.z + 2.2);
   key.target.position.set(camera.position.x, 0.2, camera.position.z - 4);
@@ -863,27 +1087,12 @@ function frame(now) {
   const t = now / 1000;
   for (let i = 0; i < COUNT; i++) {
     const s = squishies[i];
-    if (s.pierced && s.pop < 1) s.pop = Math.min(1, s.pop + dt * 4.2);
+    if (s.pierced && s.pop < 1) s.pop = Math.min(1, s.pop + dt * 3.8);
     const near = s.z < camera.position.z + 2 && s.z > camera.position.z - 22;
     if (near || (s.pierced && s.pop < 1) || i < 8) writeSquish(s, t);
   }
   markBatches();
-
-  for (let i = 0; i < PCOUNT; i++) {
-    const bit = bits[i];
-    if (bit.life > 0) {
-      bit.life -= dt;
-      bit.vy -= 6 * dt;
-      bit.x += bit.vx * dt; bit.y += bit.vy * dt; bit.z += bit.vz * dt;
-    }
-    const alive = bit.life > 0;
-    pPos[i * 3] = alive ? bit.x : 0;
-    pPos[i * 3 + 1] = alive ? bit.y : -10;
-    pPos[i * 3 + 2] = alive ? bit.z : 0;
-    pCol[i * 3] = bit.r; pCol[i * 3 + 1] = bit.g; pCol[i * 3 + 2] = bit.b;
-  }
-  pGeo.attributes.position.needsUpdate = true;
-  pGeo.attributes.color.needsUpdate = true;
+  updateHitFx(dt);
 
   if (ringLife > 0) {
     ringLife -= dt;

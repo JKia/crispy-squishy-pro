@@ -531,35 +531,75 @@ export function buildStyleLibrary(mobile) {
   });
 }
 
-export function makeSquishMaterial(look, simple = false) {
-  if (simple) {
-    return new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      color: 0xffffff,
-      roughness: Math.min(0.55, look.roughness + 0.08),
-      metalness: 0.04,
-      envMapIntensity: 0.9,
-    });
-  }
-  return new THREE.MeshPhysicalMaterial({
-    vertexColors: true,
-    color: 0xffffff,
-    roughness: look.roughness,
-    clearcoat: look.clearcoat,
-    clearcoatRoughness: look.clearcoatRoughness,
-    sheen: look.gloss ? 0.18 : 0.28,
-    sheenColor: new THREE.Color(0xfff4ea),
-    envMapIntensity: 1.05,
+// 每档 LOD 的所有款式共用球面拓扑。每行保存一款的原始顶点、法线、颜色
+// 和材质参数，用 WebGL2 顶点取样合批，不依赖 WEBGL_multi_draw。
+export function makeSquishBatch(library, level, capacity) {
+  const geometry = library[0][level];
+  const width = geometry.attributes.position.count * 3 + 1;
+  const data = new Float32Array(width * library.length * 4);
+  const simple = level === 'lo';
+  library.forEach((style, row) => {
+    const { position, normal, color } = style[level].attributes;
+    const look = style.look;
+    let dst = row * width * 4;
+    data[dst++] = simple ? Math.min(0.55, look.roughness + 0.08) : look.roughness;
+    data[dst++] = look.clearcoat;
+    data[dst++] = look.clearcoatRoughness;
+    data[dst++] = look.gloss ? 0.18 : 0.28;
+    for (let i = 0; i < position.count; i++) {
+      data[dst] = position.getX(i); data[dst + 1] = position.getY(i); data[dst + 2] = position.getZ(i);
+      data[dst + 4] = normal.getX(i); data[dst + 5] = normal.getY(i); data[dst + 6] = normal.getZ(i);
+      data[dst + 8] = color.getX(i); data[dst + 9] = color.getY(i); data[dst + 10] = color.getZ(i);
+      dst += 12;
+    }
   });
+  const atlas = new THREE.DataTexture(data, width, library.length, THREE.RGBAFormat, THREE.FloatType);
+  atlas.needsUpdate = true;
+  const rows = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
+  geometry.setAttribute('styleRow', rows.setUsage(THREE.DynamicDrawUsage));
+
+  const material = simple
+    ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.04, envMapIntensity: 0.9 })
+    : new THREE.MeshPhysicalMaterial({
+        vertexColors: true, clearcoat: 1, sheen: 1,
+        sheenColor: new THREE.Color(0xfff4ea), envMapIntensity: 1.05,
+      });
+  material.onBeforeCompile = shader => {
+    shader.uniforms.styleAtlas = { value: atlas };
+    shader.vertexShader = `
+      uniform highp sampler2D styleAtlas;
+      attribute float styleRow;
+      flat varying vec4 vLook;
+    ` + shader.vertexShader
+      .replace('#include <color_vertex>', `
+        ivec2 vertex = ivec2(1 + 3 * gl_VertexID, int(styleRow));
+        vLook = texelFetch(styleAtlas, ivec2(0, vertex.y), 0);
+        vColor = texelFetch(styleAtlas, vertex + ivec2(2, 0), 0).rgb;
+      `)
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = texelFetch(styleAtlas, vertex + ivec2(1, 0), 0).xyz;')
+      .replace('#include <begin_vertex>', 'vec3 transformed = texelFetch(styleAtlas, vertex, 0).xyz;');
+    shader.fragmentShader = 'flat varying vec4 vLook;\n' + shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vLook.x;')
+      .replace('#include <lights_physical_fragment>', THREE.ShaderChunk.lights_physical_fragment
+        .replace('material.clearcoat = clearcoat;', 'material.clearcoat = vLook.y;')
+        .replace('material.clearcoatRoughness = clearcoatRoughness;', 'material.clearcoatRoughness = vLook.z;')
+        .replace('material.sheenColor = sheenColor;', 'material.sheenColor = sheenColor * vLook.w;'));
+  };
+  return new THREE.InstancedMesh(geometry, material, capacity);
 }
 
-export function makeFillMaterial(fill) {
-  return new THREE.MeshPhysicalMaterial({
-    color: fill,
+export function makeFillMaterial() {
+  const material = new THREE.MeshPhysicalMaterial({
     roughness: 0.28,
     clearcoat: 0.7,
     clearcoatRoughness: 0.16,
     sheen: 0.4,
-    sheenColor: new THREE.Color(fill),
+    sheenColor: new THREE.Color(0xffffff),
   });
+  // 爆浆的漫反射和绒光均跟随实例填充色。
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>',
+      '#include <lights_physical_fragment>\nmaterial.sheenColor *= vColor.rgb;');
+  };
+  return material;
 }

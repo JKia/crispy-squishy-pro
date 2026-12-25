@@ -34,7 +34,19 @@ const loadEl = document.getElementById('load');
 const muteBtn = document.getElementById('muteBtn');
 const hitPop = document.getElementById('hitPop');
 
-let muted = localStorage.getItem(MUTE_KEY) === '1';
+// 隐私模式或存储配额不足时，本页仍能切换主题、静音和记录成绩。
+const sessionSettings = new Map();
+function readSetting(key) {
+  if (sessionSettings.has(key)) return sessionSettings.get(key);
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function saveSetting(key, value) {
+  sessionSettings.set(key, value);
+  try { localStorage.setItem(key, value); } catch { /* 仅保留本次会话 */ }
+}
+const THEME_KEY = 'nie-archery-theme';
+let winter = readSetting(THEME_KEY) === 'christmas';
+let muted = readSetting(MUTE_KEY) === '1';
 let hasUserGesture = false;
 function syncMuteUI() {
   const on = document.getElementById('muteIconOn');
@@ -51,7 +63,7 @@ muteBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   hasUserGesture = true;
   muted = !muted;
-  localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+  saveSetting(MUTE_KEY, muted ? '1' : '0');
   syncMuteUI();
 });
 
@@ -119,6 +131,138 @@ for (const [k, t] of Object.entries(STAGE_THEMES)) {
   tex.colorSpace = THREE.SRGBColorSpace;
   skyTextures[k] = tex;
 }
+// 夜色、松绿、极光和薄雾沿里程碑从冷色逐渐转为金红。
+const winterStages = {
+  0:   ['#101b48', '#154e59', '#53d9ae', '#5e96ab'],
+  10:  ['#122152', '#0e6661', '#6debb9', '#59999e'],
+  20:  ['#172553', '#175969', '#ffe189', '#9aa693'],
+  40:  ['#252055', '#165774', '#42ffe2', '#779ec4'],
+  80:  ['#24194f', '#474a89', '#a2ffeb', '#9898d1'],
+  160: ['#251742', '#793452', '#ff7685', '#bd887d'],
+  200: ['#351530', '#923434', '#ffce63', '#e1ae72'],
+};
+function winterPattern(i) {
+  const n = Math.sin(i * 189.3 + 42) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+// 林线和星光只绘制一次，换色时复合到同一张天空贴图，避免每次过关重建松树。
+function makeForest() {
+  const layer = document.createElement('canvas');
+  layer.width = 2048; layer.height = 512;
+  const g = layer.getContext('2d');
+  g.scale(2, 2);
+  for (let i = 0; i < 230; i++) {
+    const x = winterPattern(i) * 1024, y = 98 + winterPattern(i + 300) * 140;
+    g.fillStyle = i % 5 ? '#e4faffab' : '#fff2af';
+    g.fillRect(x, y, 0.9, 0.9);
+    if (i % 10 === 0) {
+      g.fillRect(x - 1.5, y, 4, 0.8);
+      g.fillRect(x, y - 1.5, 0.8, 4);
+    }
+  }
+  for (let row = 0; row < 2; row++) {
+    const count = row ? 58 : 128;
+    for (let i = 0; i < count; i++) {
+      const x = (i + winterPattern(i + 40) * 0.68) * 1024 / count;
+      const h = (9 + row * 8 + winterPattern(i + 500) * (row ? 21 : 9))
+        * Math.min(1, 0.36 + Math.abs(x - 485) / 85);
+      const y = 255 - h;
+      g.fillStyle = row ? '#0b3741' : '#22606c';
+      g.fillRect(x - 1, 253, 2, 3);
+      for (let tier = 0; tier < 3; tier++) {
+        const w = h * (0.14 + tier * 0.06), top = y + tier * h * 0.25;
+        const base = top + h * 0.48;
+        g.fillStyle = row ? '#0b3741' : '#22606c';
+        g.beginPath(); g.moveTo(x, top);
+        g.quadraticCurveTo(x + w * 0.42, base - h * 0.15, x + w, base);
+        g.lineTo(x - w, base);
+        g.quadraticCurveTo(x - w * 0.42, base - h * 0.15, x, top); g.fill();
+        if (!row) continue;
+        g.fillStyle = '#c8e6ed';
+        g.beginPath(); g.moveTo(x - w, base);
+        g.lineTo(x - w * 0.72, base - 2); g.lineTo(x, base - 1);
+        g.lineTo(x + w * 0.72, base - 2); g.lineTo(x + w, base); g.fill();
+        if (h > 21) {
+          g.fillStyle = tier === 1 ? '#ff8071' : '#ffd578';
+          g.beginPath(); g.arc(x + (tier % 2 ? 1 : -1) * w * 0.3, base - 3, 0.92, 0, Math.PI * 2); g.fill();
+        }
+      }
+    }
+  }
+  return layer;
+}
+
+function makeWinterSky() {
+  // 只上传一次林线和极光遮罩，过关仅更新四个颜色，避免整张贴图反复上传。
+  const mask = document.createElement('canvas');
+  mask.width = 1024; mask.height = 256;
+  const g = mask.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, 1024, 256);
+  // 柔和的两道极光，沿用同一条起伏曲线并逐层淡入。
+  for (let band = 0; band < 2; band++) {
+    g.fillStyle = band ? '#0f0' : '#f00';
+    for (let i = 0; i < 16; i++) {
+      const y = 195 + band * 21 - i * 2;
+      g.globalAlpha = (1 - i / 16) * (band ? 0.047 : 0.027);
+      g.beginPath();
+      for (let x = 0; x <= 1024; x += 4) {
+        const wave = Math.sin(x * 0.018 + band) * 16 + Math.sin(x * 0.041) * 6;
+        g.lineTo(x, y + wave);
+      }
+      for (let x = 1024; x >= 0; x -= 4) {
+        const wave = Math.sin(x * 0.018 + band) * 16 + Math.sin(x * 0.041) * 6;
+        g.lineTo(x, y + wave + 7 + i * 2.4);
+      }
+      g.fill();
+    }
+  }
+  return new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    uniforms: {
+      forest: { value: new THREE.CanvasTexture(makeForest()) },
+      aurora: { value: new THREE.CanvasTexture(mask) },
+      night: { value: new THREE.Color() }, pine: { value: new THREE.Color() },
+      accent: { value: new THREE.Color() }, mist: { value: new THREE.Color() },
+    },
+    vertexShader: `
+      varying vec2 skyUV;
+      void main() {
+        skyUV = uv * vec2(3., 4.) - vec2(1.75, 2.);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 skyUV;
+      uniform sampler2D forest, aurora;
+      uniform vec3 night, pine, accent, mist;
+      void main() {
+        float t = clamp((104. - skyUV.y * 256.) / 107., 0., 1.);
+        vec3 color = mix(night, pine, min(t / 0.7, 1.));
+        color = mix(color, mist, max((t - 0.7) / 0.3, 0.));
+        vec2 glow = texture2D(aurora, skyUV).rg;
+        color = color * (1. - glow.r - glow.g) + vec3(0.396, 1., 0.867) * glow.r + accent * glow.g;
+        vec4 trees = texture2D(forest, skyUV);
+        color = mix(color, trees.rgb, trees.a * step(0., skyUV.y));
+        gl_FragColor = sRGBTransferEOTF(vec4(color, 1.));
+      }
+    `,
+  });
+}
+
+let winterSky;
+function setWinterSky(key) {
+  if (!winterSky) winterSky = makeWinterSky();
+  const colors = winterStages[key];
+  const u = winterSky.uniforms;
+  u.night.value.set(colors[0]).convertLinearToSRGB();
+  u.pine.value.set(colors[1]).convertLinearToSRGB();
+  u.accent.value.set(colors[2]).convertLinearToSRGB();
+  u.mist.value.set(colors[3]).convertLinearToSRGB();
+  return winterSky;
+}
+
 const skyMat = new THREE.MeshBasicMaterial({ map: skyTextures[0], side: THREE.BackSide, fog: false, depthWrite: false });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(160, 24, 14), skyMat);
 scene.add(sky);
@@ -143,17 +287,17 @@ const bokehMat = new THREE.PointsMaterial({
 const bokeh = new THREE.Points(bokehGeo, bokehMat);
 scene.add(bokeh);
 
-function laneTexture() {
+function laneTexture(snow = false) {
   const W = 256, H = 256;
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
-  g.fillStyle = '#fff5ee';
+  g.fillStyle = snow ? '#ecf8ff' : '#fff5ee';
   g.fillRect(0, 0, W, H);
-  g.fillStyle = 'rgba(232, 68, 120, 0.09)';
+  g.fillStyle = snow ? '#d7e9f5' : 'rgba(232, 68, 120, 0.09)';
   g.fillRect(0, 0, 14, H);
   g.fillRect(W - 14, 0, 14, H);
-  g.fillStyle = 'rgba(232, 68, 120, 0.16)';
+  g.fillStyle = snow ? '#ffe6a9' : 'rgba(232, 68, 120, 0.16)';
   g.fillRect(W * 0.5 - 3, 24, 6, H * 0.56);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -201,6 +345,69 @@ for (const side of [-1, 1]) {
 }
 
 // 10 / 20 / 40 / 80 / 160 / 200 发光里程碑 3D 拱门
+// 一次性创建季节贴图。雪花与金色星光复用原来的散景 Points。
+let winterAssets;
+function makeWinterAssets() {
+  const striped = document.createElement('canvas');
+  striped.width = 64; striped.height = 128;
+  const g = striped.getContext('2d');
+  g.fillStyle = '#fff7e1'; g.fillRect(0, 0, 64, 128);
+  g.fillStyle = '#df0827';
+  g.transform(1, -0.62, 0, 1, 0, 0);
+  for (let y = 0; y < 192; y += 64) {
+    g.fillRect(0, y, 64, 28);
+    g.fillRect(0, y + 34, 64, 5);
+  }
+  const stripes = new THREE.CanvasTexture(striped);
+  stripes.colorSpace = THREE.SRGBColorSpace;
+  stripes.wrapT = THREE.RepeatWrapping;
+  stripes.repeat.y = Math.round((TRACK_LEN - 24) * 1.08);
+  stripes.anisotropy = 4;
+
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = 64;
+  const star = sprite.getContext('2d');
+  star.translate(32, 32);
+  const halo = star.createRadialGradient(0, 0, 0, 0, 0, 32);
+  halo.addColorStop(0, '#ffffff'); halo.addColorStop(1, '#ffffff00');
+  star.fillStyle = halo;
+  star.fillRect(-32, -32, 64, 64);
+  star.strokeStyle = '#fff'; star.lineCap = 'round'; star.lineWidth = 3;
+  for (let i = 0; i < 6; i++) {
+    star.rotate(Math.PI / 3); star.beginPath(); star.moveTo(0, 0); star.lineTo(0, 27);
+    star.moveTo(-6, 21); star.lineTo(0, 15); star.lineTo(6, 21); star.stroke();
+  }
+  const snow = new THREE.BufferGeometry();
+  const count = Math.round(bokehN * 1.5);
+  const positions = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
+  const colors = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
+  for (let i = 0; i < count; i++) colors.setXYZ(i, 1, i % 4 ? 1 : 0.72, i % 4 ? 1 : 0.26);
+  snow.setAttribute('position', positions.setUsage(THREE.DynamicDrawUsage));
+  snow.setAttribute('color', colors);
+  const seeds = Array.from({ length: count }, (_, i) => ({
+    x: winterPattern(i + 350) - 0.5, y: winterPattern(i + 670), depth: 3 + winterPattern(i + 910) * 15,
+  }));
+  const flakes = new THREE.PointsMaterial({
+    map: new THREE.CanvasTexture(sprite), size: 0.19, vertexColors: true,
+    transparent: true, opacity: 0.86, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  return { stripes, snow, flakes, seeds, track: laneTexture(true) };
+}
+
+function driftSnow(t) {
+  const positions = winterAssets.snow.attributes.position;
+  for (let i = 0; i < positions.count; i++) {
+    const seed = winterAssets.seeds[i];
+    const depth = seed.depth;
+    const x = seed.x * camera.aspect + 0.022 * Math.sin(t + i * 0.7);
+    const y = 0.46 - ((seed.y + t * (0.024 + (i % 7) * 0.005)) % 0.96);
+    positions.setXYZ(i, depth * x, depth * y, -depth);
+  }
+  positions.needsUpdate = true;
+  bokeh.position.copy(camera.position);
+  bokeh.quaternion.copy(camera.quaternion);
+}
+
 const ARCH_COLORS = {
   10: 0xff7aa8,
   20: 0xfbbf24,
@@ -209,7 +416,8 @@ const ARCH_COLORS = {
   160: 0xff4fa3,
   200: 0xffd76a,
 };
-function makeArchLabel(text, hex) {
+const gates = [];
+function makeArchLabel(text, hex, festive = false) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 96;
   const g = c.getContext('2d');
@@ -217,7 +425,7 @@ function makeArchLabel(text, hex) {
   g.beginPath();
   g.roundRect(10, 12, 236, 72, 36);
   g.fill();
-  g.strokeStyle = 'rgba(255,255,255,0.94)';
+  g.strokeStyle = festive ? '#ffe19a' : 'rgba(255,255,255,0.94)';
   g.lineWidth = 6;
   g.stroke();
   g.fillStyle = '#fff';
@@ -225,6 +433,12 @@ function makeArchLabel(text, hex) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(text, 128, 50);
+  if (festive) {
+    g.fillStyle = '#fff3b3';
+    g.font = '28px serif';
+    g.fillText('✦', 46, 50);
+    g.fillText('✦', 210, 50);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -244,6 +458,7 @@ for (const m of MILESTONES) {
   );
   plate.position.set(0, 1.62, z + 0.04);
   scene.add(plate);
+  gates.push({ m, arch, plate, candy: plate.material.map, festive: null });
 }
 
 // 无尽模式复用拱门（300 / 400 / 500 ... 动态前移！）
@@ -257,13 +472,13 @@ scene.add(endlessArch, endlessPlate);
 let nextEndlessArchIdx = 300;
 function placeEndlessArch(num) {
   const z = START_Z - (num - 1) * SPACING;
-  const cycle = [0xc084fc, 0x2dd4bf, 0xff4fa3, 0xffd76a];
+  const cycle = winter ? holidayColors : [0xc084fc, 0x2dd4bf, 0xff4fa3, 0xffd76a];
   const col = cycle[Math.floor((num / 100) % cycle.length)];
   endlessArchMat.color.setHex(col);
   endlessArchMat.emissive.setHex(col);
   endlessArch.position.set(0, 0, z);
   if (endlessPlateMat.map) endlessPlateMat.map.dispose();
-  endlessPlateMat.map = makeArchLabel(String(num), col);
+  endlessPlateMat.map = makeArchLabel(String(num), col, winter);
   endlessPlateMat.needsUpdate = true;
   endlessPlate.position.set(0, 1.62, z + 0.04);
   endlessArch.visible = true;
@@ -543,6 +758,7 @@ function featherGeometry() {
   return geo;
 }
 
+const arrowFeathers = [];
 function makeArrow() {
   const group = new THREE.Group();
   const wood = new THREE.MeshPhysicalMaterial({ color: 0xf4d6a2, roughness: 0.32, clearcoat: 0.52, clearcoatRoughness: 0.16 });
@@ -605,6 +821,7 @@ function makeArrow() {
     const feather = new THREE.Mesh(featherGeo, featherMat[i]);
     feather.position.set(0, 0, 0.45);
     feather.rotation.z = (i / 3) * Math.PI * 2 + 0.4;
+    arrowFeathers.push({ material: feather.material, candy: feather.material.color.getHex(), winter: [0xd91b3d, 0xffdb85, 0x087254][i] });
     group.add(feather);
   }
   group.scale.setScalar(mobile ? 0.92 : 1.08);
@@ -864,15 +1081,16 @@ output.material.fragmentShader = output.material.fragmentShader
 composer.addPass(output);
 
 function applyStageTheme(keyNum) {
-  const th = STAGE_THEMES[keyNum] || STAGE_THEMES[0];
+  const th = STAGE_THEMES[keyNum];
   currentStageKey = keyNum;
+  sky.material = winter ? setWinterSky(keyNum) : skyMat;
   skyMat.map = skyTextures[keyNum];
-  skyMat.needsUpdate = true;
-  scene.fog.color.setHex(th.fog);
-  groundMat.color.setHex(th.ground);
-  railMat.color.setHex(th.rail);
-  railMat.emissive.setHex(th.railEm);
-  railMat.emissiveIntensity = th.railInt;
+  if (winter) scene.fog.color.set(winterStages[keyNum][3]);
+  else scene.fog.color.setHex(th.fog);
+  groundMat.color.setHex(winter ? 0x99bdd1 : th.ground);
+  railMat.color.setHex(winter ? 0xffffff : th.rail);
+  railMat.emissive.setHex(winter ? 0xffe5ac : th.railEm);
+  railMat.emissiveIntensity = winter ? 0.18 + th.railInt * 0.36 : th.railInt;
   hemi.color.setHex(th.hemiTop);
   rim.color.setHex(th.rim);
   baseBloom = th.baseBloom;
@@ -1010,9 +1228,18 @@ function playChimeNote(freq, delay, dur, vol, type = 'triangle', panVal = 0) {
   osc.type = type;
   osc.frequency.setValueAtTime(freq, t);
   gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+  gain.gain.exponentialRampToValueAtTime(vol, t + (winter ? 0.005 : 0.012));
   gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  osc.connect(gain);
+  if (winter) {
+    // 仅修饰原泛音的起音和高频，不增加声源、音符或改变旋律。
+    const bell = ctx.createBiquadFilter();
+    bell.type = 'highshelf';
+    bell.frequency.value = 2300;
+    bell.gain.value = 3;
+    osc.connect(bell).connect(gain);
+  } else {
+    osc.connect(gain);
+  }
   connectOut(ctx, gain, panVal);
   osc.start(t);
   osc.stop(t + dur + 0.03);
@@ -1227,12 +1454,12 @@ function popScore(combo) {
   replay(popAnimation);
 }
 
-let mode = localStorage.getItem(MODE_KEY) === 'endless' ? 'endless' : 'standard';
+let mode = readSetting(MODE_KEY) === 'endless' ? 'endless' : 'standard';
 function getBestForMode(m = mode) {
-  return Number(localStorage.getItem(m === 'endless' ? BEST_KEY_ENDLESS : BEST_KEY_STD) || 0);
+  return Number(readSetting(m === 'endless' ? BEST_KEY_ENDLESS : BEST_KEY_STD) || 0);
 }
 function saveBestForMode(val, m = mode) {
-  localStorage.setItem(m === 'endless' ? BEST_KEY_ENDLESS : BEST_KEY_STD, String(val));
+  saveSetting(m === 'endless' ? BEST_KEY_ENDLESS : BEST_KEY_STD, String(val));
 }
 function syncModeUI() {
   modeSwitchEl.querySelectorAll('.mode-btn').forEach(btn => {
@@ -1369,7 +1596,10 @@ function updateTrailRibbon() {
     attr.setXYZ(i * 2 + 1, p.x + halfW, p.y, p.z);
   }
   attr.needsUpdate = true;
-  if (score >= 80) {
+  if (winter) {
+    trailMat.color.setHex(0xffffff);
+    trailMat.opacity = score >= 160 ? 0.9 : score >= 80 ? 0.8 : score >= 40 ? 0.7 : score >= 10 ? 0.6 : 0.47;
+  } else if (score >= 80) {
     trailMat.color.setHSL((performance.now() * (score >= 160 ? 0.0022 : 0.0012)) % 1, 0.95, 0.65);
     trailMat.opacity = score >= 160 ? 0.88 : 0.76;
   } else if (score >= 40) {
@@ -1401,10 +1631,67 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
+const themeSwitch = document.getElementById('themeSwitch');
+const aimControls = document.getElementById('aimControls');
+const holidayColors = [0xe82c45, 0xffbd43, 0x0ebb83];
+const trailColors = new THREE.BufferAttribute(new Float32Array(TRAIL_SEG * 6), 3);
+for (let i = 0; i < TRAIL_SEG; i++) {
+  const color = new THREE.Color(holidayColors[Math.floor(i / 3) % 3]);
+  for (let j = 0; j < 2; j++) trailColors.setXYZ(i * 2 + j, color.r, color.g, color.b);
+}
+trailGeo.setAttribute('color', trailColors);
+
+function syncTheme() {
+  document.body.classList.toggle('winter', winter);
+  for (const button of themeSwitch.children) {
+    button.setAttribute('aria-pressed', String(button.dataset.theme === (winter ? 'christmas' : 'candy')));
+  }
+  if (winter && !winterAssets) winterAssets = makeWinterAssets();
+  const stripes = winter ? winterAssets.stripes : null;
+  if (railMat.map !== stripes) {
+    railMat.map = railMat.emissiveMap = stripes;
+    railMat.needsUpdate = true;
+  }
+  lane.material.map = winter ? winterAssets.track : laneTex;
+  lane.material.emissive.setHex(winter ? 0x101c24 : 0);
+  bokeh.geometry = winter ? winterAssets.snow : bokehGeo;
+  bokeh.material = winter ? winterAssets.flakes : bokehMat;
+  bokeh.frustumCulled = !winter;
+  bokeh.position.set(0, 0, 0);
+  bokeh.quaternion.identity();
+  trailMat.vertexColors = winter;
+  trailMat.needsUpdate = true;
+  for (const [i, gate] of gates.entries()) {
+    const col = winter ? holidayColors[i % 3] : ARCH_COLORS[gate.m];
+    gate.arch.material.color.setHex(col);
+    gate.arch.material.emissive.setHex(col);
+    if (winter && !gate.festive) gate.festive = makeArchLabel(gate.m, col, true);
+    gate.plate.material.map = winter ? gate.festive : gate.candy;
+  }
+  for (const feather of arrowFeathers) {
+    feather.material.color.setHex(winter ? feather.winter : feather.candy);
+  }
+}
+
+themeSwitch.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button || phase !== 'aim') return;
+  event.stopPropagation();
+  if (event.detail) button.blur();
+  const next = button.dataset.theme === 'christmas';
+  if (winter === next) return;
+  winter = next;
+  saveSetting(THEME_KEY, winter ? 'christmas' : 'candy');
+  syncTheme();
+  applyStageTheme(0);
+  bloom.strength = baseBloom;
+  if (mode === 'endless') placeEndlessArch(300);
+});
+
 function setMode(nextMode) {
   if (nextMode !== 'standard' && nextMode !== 'endless') return;
   mode = nextMode;
-  localStorage.setItem(MODE_KEY, mode);
+  saveSetting(MODE_KEY, mode);
   best = getBestForMode(mode);
   syncModeUI();
   resetRun();
@@ -1437,13 +1724,14 @@ function resetRun() {
   glow.intensity = 0;
   applyStageTheme(0);
   syncModeUI();
-  modeSwitchEl.classList.remove('hide');
+  aimControls.classList.remove('hide');
+  aimControls.inert = false;
   // 复位赛道位置与所有捏捏环形缓冲
   const baseZ = START_Z - COUNT * SPACING * 0.5;
   ground.position.z = baseZ;
   lane.position.z = baseZ;
   for (const r of rails) r.position.z = baseZ;
-  laneTex.offset.y = 0;
+  lane.material.map.offset.y = 0;
   for (let i = 0; i < COUNT; i++) {
     const s = squishies[i];
     s.idx = i;
@@ -1492,6 +1780,7 @@ function resetRun() {
   refreshFrustum();
   packTargets();
 }
+syncTheme();
 resetRun();
 
 function showBanner(level, title, sub) {
@@ -1504,6 +1793,7 @@ function showBanner(level, title, sub) {
 
 function spawnConfetti(count = 32, palette = null) {
   const layer = document.getElementById('confetti');
+  if (winter) palette = ['#ff344d', '#ffdf82', '#18b795', '#ffffff'];
   const bits = document.createDocumentFragment();
   for (let i = 0; i < count; i++) {
     const bit = document.createElement('i');
@@ -1522,7 +1812,7 @@ function triggerMilestone(n) {
   hitMilestones.push(n);
   vibe(n >= 160 ? [18, 35, 28, 35, 42] : 22);
   playMilestoneAudio(n);
-  applyStageTheme(n);
+  if (n <= 200) applyStageTheme(n);
 
   if (n === 10) {
     shake = 0.28;
@@ -1606,6 +1896,11 @@ function triggerMilestone(n) {
     nextEndlessArchIdx = n + 100;
     placeEndlessArch(nextEndlessArchIdx);
   }
+  if (winter) {
+    glow.color.setHex(0xffce72);
+    ring.material.color.setHex(0xffdb91);
+    ring2.material.color.setHex(0x7dffcb);
+  }
 }
 
 function pierce(slotIdx) {
@@ -1634,7 +1929,8 @@ function finishRun() {
   phase = 'end';
   lineOpacity = 0;
   speedLines.style.opacity = '0';
-  modeSwitchEl.classList.add('hide');
+  aimControls.classList.add('hide');
+  aimControls.inert = true;
   if (score > best) {
     best = score;
     saveBestForMode(best, mode);
@@ -1686,7 +1982,8 @@ function fire(forcePerfect) {
   hint.classList.add('steer');
   hint.textContent = '左右拖动 / ← → 键控箭穿弯！';
   hint.style.display = '';
-  modeSwitchEl.classList.add('hide');
+  aimControls.classList.add('hide');
+  aimControls.inert = true;
   vibe(14);
   hitContext();
   loadHitSounds();
@@ -1861,7 +2158,7 @@ function frame(now) {
     ground.position.z = trackCenterZ;
     lane.position.z = trackCenterZ;
     for (const r of rails) r.position.z = trackCenterZ;
-    laneTex.offset.y = -(trackCenterZ * (laneTex.repeat.y / (TRACK_LEN - 20)));
+    lane.material.map.offset.y = -(trackCenterZ * (lane.material.map.repeat.y / (TRACK_LEN - 20)));
     const bPos = bokehGeo.attributes.position;
     let bDirty = false;
     for (let i = 0; i < bokehN; i++) {
@@ -1902,7 +2199,7 @@ function frame(now) {
     ringLife -= dt;
     ring.scale.setScalar(1 + (1.2 - ringLife) * 7.8);
     ring.material.opacity = Math.max(0, ringLife);
-    if (currentStageKey >= 80) ring.material.color.setHSL((now / 320) % 1, 0.92, 0.65);
+    if (!winter && currentStageKey >= 80) ring.material.color.setHSL((now / 320) % 1, 0.92, 0.65);
   } else { ring.material.opacity = 0; }
   if (ring2Life > 0) {
     ring2Life -= dt;
@@ -1919,7 +2216,10 @@ function frame(now) {
     if (flashTimer <= 0) flash.style.opacity = '0';
   }
   bloom.strength += (baseBloom - bloom.strength) * Math.min(1, raw * 1.45);
-  if (currentStageKey >= 80) {
+  if (winter) {
+    driftSnow(t);
+    if (currentStageKey >= 80) railMat.emissive.setHSL((now * 0.0002) % 1, 0.32, 0.82);
+  } else if (currentStageKey >= 80) {
     railMat.emissive.setHSL((now * 0.0014) % 1, 0.95, 0.62);
   }
 
@@ -1978,6 +2278,7 @@ modeSwitchEl.querySelectorAll('.mode-btn').forEach(btn => {
   });
 });
 window.addEventListener('keydown', (e) => {
+  if (phase === 'aim' && e.target instanceof Element && themeSwitch.contains(e.target)) return;
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') keysHeld.left = true;
   if (e.code === 'ArrowRight' || e.code === 'KeyD') keysHeld.right = true;
   if (e.code === 'Space' || e.code === 'Enter') {
@@ -1999,6 +2300,7 @@ if (loadEl) loadEl.remove();
 
 window.__archery = {
   get mode() { return mode; },
+  get theme() { return winter ? 'christmas' : 'candy'; },
   setMode(m) { setMode(m); },
   get score() { return score; },
   get phase() { return phase; },

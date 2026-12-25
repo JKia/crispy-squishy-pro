@@ -269,9 +269,247 @@ export function makePeachTex(bakeTex) {
   });
 }
 
+// ───────────────────────── 新增 6 款甜点脆皮造型与贴图 ─────────────────────────
+const flattenBase = (Y, floor, soft = 0.015) => {
+  const t = Y + floor;
+  return -floor + 0.625 * t + 0.375 * Math.sqrt(t * t + soft);
+};
+
+// 4) 糖葫芦：圆鼓鼓的山楂球，顶上一小截果蒂，外裹亮晶晶的糖壳
+export function tanghuluShape(x, y, z) {
+  const stem = y > 0.7 ? 0.09 * sm01((y - 0.7) / 0.3) : 0;
+  const R = 1.0 + stem;
+  const X = x * 0.98 * R;
+  let Y = y * 1.0 * R;
+  const Z = z * 0.98 * R;
+  Y = flattenBase(Y, 0.52);
+  return [X, Y, Z];
+}
+
+export function tanghuluShellGrad(x, y, z) {
+  const lin = c => c.map(v => Math.pow(Math.max(0.01, Math.min(1, v)), 2.2));
+  const drip = sm01((0.42 - y) / 0.55);
+  const shine = 0.06 * Math.sin(x * 8 + z * 6) * Math.cos(y * 7);
+  const r = 0.92 - 0.1 * drip + shine;
+  const g = 0.16 - 0.06 * drip + shine * 0.4;
+  const b = 0.12 - 0.04 * drip + shine * 0.3;
+  return lin([r, g, b]);
+}
+
+export function makeTanghuluTex(bakeTex) {
+  return bakeTex(256, 89, (dx, dy, dz) => {
+    const core = 0.5 + 0.5 * Math.sin(dx * 11 + dy * 8) * Math.cos(dz * 9);
+    return [214 - 18 * core, 42 - 10 * core, 48 - 8 * core];
+  });
+}
+
+// 5) 草莓大福：圆润压扁的白团子，隐约透出里面的草莓
+export function daifukuShape(x, y, z) {
+  const X = x * 1.06;
+  let Y = y * 0.94;
+  const Z = z * 1.06;
+  Y = flattenBase(Y, 0.52, 0.016);
+  return [X, Y, Z];
+}
+
+export function daifukuShellGrad(x, y, z) {
+  const lin = c => c.map(v => Math.pow(Math.max(0.01, Math.min(1, v)), 2.2));
+  const blush = sm01((y - 0.35) / 0.9) * 0.22 + sm01((z + 0.15) / 1.1) * 0.08;
+  const dust = 0.03 * Math.sin(x * 13 + z * 11);
+  return lin([0.98 - 0.04 * blush + dust, 0.96 - 0.18 * blush + dust, 0.94 - 0.16 * blush + dust]);
+}
+
+export function makeDaifukuTex(bakeTex) {
+  return bakeTex(256, 97, (dx, dy, dz) => {
+    const berry = sm01((0.55 - Math.hypot(dx, dy * 0.7, dz)) / 0.55);
+    const v = 0.5 + 0.5 * Math.sin(dx * 10 + dz * 8);
+    return [255 - 8 * v, 236 - 70 * berry - 10 * v, 232 - 78 * berry - 8 * v];
+  });
+}
+
+// 6) 芒果糯米糍：略长的糯米团，椰蓉白壳里裹着芒果
+export function mangoMochiShape(x, y, z) {
+  const X = x * 1.34;
+  let Y = y * 0.72;
+  const Z = z * 0.9;
+  const dust = 1 + 0.028 * Math.sin(x * 18 + z * 14) * Math.cos(y * 16);
+  Y = flattenBase(Y, 0.44, 0.016);
+  return [X * dust, Y, Z * dust];
+}
+
+export function mangoMochiShellGrad(x, y, z) {
+  const lin = c => c.map(v => Math.pow(Math.max(0.01, Math.min(1, v)), 2.2));
+  const flake = 0.055 * Math.sin(x * 21 + z * 17) * Math.cos(y * 15);
+  const warm = sm01((y - 0.2) / 0.9) * 0.1;
+  return lin([1.0 + flake, 0.93 - 0.08 * warm + flake, 0.72 - 0.12 * warm + flake * 0.5]);
+}
+
+export function makeMangoMochiTex(bakeTex) {
+  return bakeTex(256, 101, (dx, dy, dz) => {
+    const mango = sm01((0.62 - Math.hypot(dx * 0.85, dy, dz)) / 0.5);
+    const v = 0.5 + 0.5 * Math.sin(dx * 9 + dy * 7);
+    return [255 - 4 * v, 248 - 52 * mango - 8 * v, 230 - 150 * mango - 10 * v];
+  });
+}
+
+// 7) 抹茶麻薯：扁圆麻薯，表面微微起伏，抹茶绿外壳
+export function matchaShape(x, y, z) {
+  const n = 1 + 0.022 * Math.sin(x * 9 + z * 7) * Math.cos(y * 8);
+  const X = x * 1.16 * n;
+  let Y = y * 0.7 * n;
+  const Z = z * 1.16 * n;
+  Y = flattenBase(Y, 0.44, 0.016);
+  return [X, Y, Z];
+}
+
+export function matchaShellGrad(x, y, z) {
+  const lin = c => c.map(v => Math.pow(Math.max(0.01, Math.min(1, v)), 2.2));
+  const powder = 0.05 * Math.sin(x * 14 + z * 12) * Math.cos(y * 11);
+  const top = sm01((y - 0.25) / 0.8);
+  return lin([0.42 - 0.06 * top + powder, 0.62 - 0.08 * top + powder, 0.32 - 0.04 * top + powder * 0.5]);
+}
+
+export function makeMatchaTex(bakeTex) {
+  return bakeTex(256, 103, (dx, dy, dz) => {
+    const bean = sm01((0.5 - Math.hypot(dx, dy * 0.8, dz)) / 0.5);
+    const v = 0.5 + 0.5 * Math.sin(dx * 8 + dz * 9);
+    return [168 - 70 * bean - 8 * v, 196 - 110 * bean - 10 * v, 92 - 48 * bean - 6 * v];
+  });
+}
+
+// 8) 焦糖布丁：上窄下宽的经典布丁圆顶，顶上浇一层焦糖
+export function puddingShape(x, y, z) {
+  const flare = 1.12 - 0.22 * sm01((y + 0.15) / 1.05);
+  const X = x * flare;
+  let Y = y * 0.8;
+  const Z = z * flare;
+  Y = flattenBase(Y, 0.5, 0.016);
+  return [X, Y, Z];
+}
+
+export function puddingShellGrad(x, y, z) {
+  const lin = c => c.map(v => Math.pow(Math.max(0.01, Math.min(1, v)), 2.2));
+  const caramel = sm01((y - 0.55) / 0.55);
+  const drip = caramel * (0.12 + 0.1 * Math.max(0, Math.sin(Math.atan2(x, z) * 5)));
+  const r = 0.98 - 0.42 * caramel - 0.08 * drip;
+  const g = 0.9 - 0.52 * caramel - 0.1 * drip;
+  const b = 0.72 - 0.5 * caramel - 0.08 * drip;
+  return lin([r, g, b]);
+}
+
+export function makePuddingTex(bakeTex) {
+  return bakeTex(256, 107, (dx, dy, dz) => {
+    const v = 0.5 + 0.5 * Math.sin(dx * 8 + dy * 6) * Math.cos(dz * 7);
+    return [255 - 6 * v, 232 - 14 * v, 168 - 18 * v];
+  });
+}
+
+// 9) 奥利奥冰淇淋：圆球冰淇淋，外壳是深色饼干碎，和长条脆皮冰激凌区分开
+export function oreoShape(x, y, z) {
+  const n = Math.sin(x * 11 + 0.4) * Math.sin(y * 9) * Math.sin(z * 10 + 1.2)
+    + 0.45 * Math.sin(x * 17) * Math.sin(y * 15 + 1) * Math.sin(z * 16);
+  const R = 1.02 * (1 + 0.05 * sm01(n * 1.6 + 0.22));
+  const X = x * R;
+  let Y = y * 0.96 * R;
+  const Z = z * R;
+  Y = flattenBase(Y, 0.54);
+  return [X, Y, Z];
+}
+
+export function oreoShellGrad(x, y, z) {
+  const lin = c => c.map(v => Math.pow(Math.max(0.01, Math.min(1, v)), 2.2));
+  const crumb = 0.5 + 0.5 * Math.sin(x * 19 + z * 15) * Math.cos(y * 17 + x * 6);
+  const cream = crumb > 0.82 ? 0.55 : 0;
+  const base = 0.14 + 0.06 * crumb;
+  return lin([base + 0.72 * cream, base + 0.7 * cream, base + 0.66 * cream]);
+}
+
+export function makeOreoTex(bakeTex) {
+  return bakeTex(256, 109, (dx, dy, dz) => {
+    const crumb = 0.5 + 0.5 * Math.sin(dx * 16 + dz * 13) * Math.sin(dy * 14);
+    if (crumb > 0.78) return [42, 32, 30];
+    const v = 0.5 + 0.5 * Math.sin(dx * 9 + dy * 7);
+    return [246 - 8 * v, 242 - 8 * v, 236 - 10 * v];
+  });
+}
+
+// 10) 苹果捏捏：整颗苹果，肩宽底收，顶上果窝、底下萼洼
+export function redAppleShape(x, y, z) {
+  const hl = Math.hypot(x, z) || 1e-4;
+  const az = Math.atan2(x, z);
+  const lat = Math.max(-1, Math.min(1, y));
+  const t = (lat + 1) / 2;                         // 0 底部 → 1 顶部
+  // 苹果侧面：底部收、肩部最宽、顶部再收进果窝
+  let R = 0.46 + 0.66 * Math.sin(Math.PI * Math.pow(t, 1.05));
+  R *= 1 + 0.03 * Math.cos(5 * az + 0.3);
+  const well = sm01((lat - 0.28) / 0.72) * Math.exp(-(x * x + z * z) / 0.07);
+  R *= 1 - 0.22 * well;
+  const calyx = sm01((-lat - 0.48) / 0.52) * Math.exp(-(x * x + z * z) / 0.045);
+  const sepal = calyx * Math.pow(Math.max(0, Math.cos(5 * az)), 2.4);
+  R *= 1 - 0.08 * calyx + 0.05 * sepal;
+  let Y = lat * 1.2 - 0.28 * well + 0.08 * calyx - 0.025 * sepal;
+  Y = flattenBase(Y, 0.62, 0.014);
+  return [(x / hl) * R, Y, (z / hl) * R];
+}
+
+export function redAppleShellGrad(x, y, z) {
+  const lin = c => c.map(v => Math.pow(Math.max(0.01, Math.min(1, v)), 2.2));
+  const az = Math.atan2(x, z);
+  const stripe = 0.5 + 0.5 * Math.sin(az * 16 + y * 2.4);
+  const fine = 0.5 + 0.5 * Math.sin(az * 37 - y * 5.5);
+  const shade = sm01((0.15 - z) / 1.1);
+  const blush = sm01((y - 0.15) / 0.9);
+  const bottom = sm01((0.55 - y) / 0.7);
+  // 深红 → 红，底部和背光面带黄绿斑
+  let r = 0.78 - 0.1 * blush + 0.08 * stripe + 0.18 * bottom;
+  let g = 0.1 + 0.06 * stripe + 0.28 * bottom * (0.45 + 0.55 * shade) + 0.04 * fine;
+  let b = 0.08 + 0.03 * stripe + 0.06 * bottom;
+  const speck = Math.sin(x * 53.1 + z * 29.7) * Math.sin(y * 47.3 + x * 17.9);
+  if (speck > 0.9) { r = Math.min(1, r + 0.22); g = Math.min(1, g + 0.18); b = Math.min(1, b + 0.1); }
+  const well = sm01((y - 0.95) / 0.35) * Math.exp(-(x * x + z * z) / 0.08);
+  r -= 0.18 * well; g -= 0.04 * well;
+  return lin([r, g, b]);
+}
+
+export function makeRedAppleTex(bakeTex) {
+  return bakeTex(512, 151, (dx, dy, dz) => {
+    const v = 0.5 + 0.5 * Math.sin(dx * 11 + dy * 8) * Math.cos(dz * 9);
+    const r = Math.hypot(dx, dz);
+    const core = sm01((0.26 - r) / 0.26) * sm01((0.42 - Math.abs(dy)) / 0.42);
+    // 乳白果肉，中心只留很淡的果核暗示，避免透过果皮看见深色籽
+    return [250 - 8 * v - 10 * core, 242 - 10 * v - 16 * core, 214 - 12 * v - 28 * core];
+  });
+}
+
+// 11) 键盘捏捏：圆角小键盘机身，键帽另外做成可按下的小块
+export function keyboardShape(x, y, z) {
+  const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+  const m = Math.max(ax, ay, az) || 1;
+  let X = x / m, Y = y / m, Z = z / m;
+  const round = 0.16;
+  X = X * (1 - round) + x * round;
+  Y = Y * (1 - round) + y * round;
+  Z = Z * (1 - round) + z * round;
+  X *= 1.48;
+  Z *= 1.08;
+  Y *= 0.46;
+  // 顶面压平，做成可以摆键帽的键盘面板
+  if (Y > 0.18) Y = 0.18 + (Y - 0.18) * 0.22;
+  Y = flattenBase(Y, 0.34, 0.01);
+  return [X, Y, Z];
+}
+
+export function makeKeyboardTex(bakeTex) {
+  return bakeTex(256, 181, (dx, dy, dz) => {
+    const v = 0.5 + 0.5 * Math.sin(dx * 8 + dz * 6);
+    if (dy > 0.28) return [232 - 5 * v, 220 - 5 * v, 236 - 4 * v];
+    return [246 - 4 * v, 234 - 4 * v, 242 - 3 * v];
+  });
+}
+
 // ───────────────────────── DIY 工坊自定义配方工厂 ─────────────────────────
 export const DIY_DEFAULTS = {
-  shape: 'crisp',        // crisp | sweetpotato | pineapple | peach | egg | donut
+  shape: 'crisp',        // crisp | sweetpotato | pineapple | peach | tanghulu | daifuku | mangomochi | matcha | pudding | oreo | redapple | keyboard | egg | donut
   coreColor: '#ff96b2',  // 内芯主色
   marbleColor: '#fff0c8',// 混色副色（选大理石时生效）
   coreStyle: 'marble',   // solid | marble | burst

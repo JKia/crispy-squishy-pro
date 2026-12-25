@@ -1,0 +1,115 @@
+:root {
+  --ink: #5b4660;
+  --soft: #7a6280;
+  --accent: #e0527a;
+  --glass: rgba(255,255,255,.72);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; color: var(--ink);
+  font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  background: radial-gradient(120% 90% at 50% 18%, #fff6fb 0%, #fbe3f1 42%, #e3dcff 100%);
+}
+canvas#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#load {
+  position: fixed; inset: 0; z-index: 12; display: grid; place-items: center;
+  background: radial-gradient(120% 90% at 50% 18%, #fff6fb, #fbe3f1 50%, #e7dcff);
+  font-size: 16px; letter-spacing: 1px; color: var(--soft);
+}
+#back {
+  position: fixed; left: calc(14px + env(safe-area-inset-left)); top: calc(14px + env(safe-area-inset-top));
+  z-index: 9; height: 40px; padding: 0 16px; border: 1px solid rgba(255,255,255,.92); border-radius: 999px;
+  background: var(--glass); color: var(--ink); font: inherit; font-size: 14px; text-decoration: none;
+  display: flex; align-items: center; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 8px 24px rgba(150, 110, 170, .16);
+}
+#hud { position: fixed; left: 0; right: 0; top: calc(14px + env(safe-area-inset-top)); z-index: 4; text-align: center; pointer-events: none; }
+#hud .label { font-size: 12px; letter-spacing: 3px; opacity: .7; }
+#score {
+  font-family: "ZCOOL KuaiLe", "Noto Sans SC", sans-serif;
+  font-size: 58px; line-height: 1; color: #5b4660;
+  text-shadow: 0 6px 18px rgba(255,255,255,.85);
+  transform-origin: 50% 60%;
+}
+#score.bump { animation: scoreBump .2s cubic-bezier(.2, 1.4, .3, 1); }
+@keyframes scoreBump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+#hitPop {
+  position: absolute; left: 50%; top: 62px; transform: translate(-50%, 8px) scale(.7);
+  font-family: "ZCOOL KuaiLe", "Noto Sans SC", sans-serif;
+  font-size: 22px; color: #e0527a; opacity: 0; pointer-events: none;
+  text-shadow: 0 4px 12px rgba(255,255,255,.9);
+}
+#hitPop.on { animation: hitPop .34s ease-out forwards; }
+@keyframes hitPop {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(.6); }
+  30% { opacity: 1; transform: translate(-50%, -6px) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -22px) scale(1); }
+}
+#hint {
+  position: fixed; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 4;
+  padding: 9px 16px; border-radius: 999px; background: var(--glass); border: 1px solid rgba(255,255,255,.9);
+  font-size: 13px; pointer-events: none; backdrop-filter: blur(12px);
+  box-shadow: 0 8px 22px rgba(150, 110, 170, .14);
+}
+#banner {
+  position: fixed; left: 50%; top: 27%; transform: translate(-50%, -46%) scale(.86); z-index: 6;
+  min-width: 230px; padding: 16px 24px 14px; border-radius: 24px; text-align: center; pointer-events: none;
+  opacity: 0; font-weight: 800;
+  background: rgba(255,255,255,.86); border: 1px solid rgba(255,255,255,.95);
+  box-shadow: 0 18px 44px rgba(90, 50, 110, .2);
+  backdrop-filter: blur(16px);
+}
+#banner.on { animation: bannerIn .42s cubic-bezier(.2, 1.2, .3, 1) forwards; }
+#banner b { display: block; font-family: "ZCOOL KuaiLe", "Noto Sans SC", sans-serif; font-size: 32px; letter-spacing: 1px; }
+#banner span { display: block; margin-top: 4px; font-size: 14px; font-weight: 600; opacity: .82; }
+#banner[data-level="100"] { background: linear-gradient(180deg, #fff8e8, #ffe7b0); color: #9a5b12; }
+#banner[data-level="200"] { background: linear-gradient(180deg, #fff6cc, #ffd978); color: #8a5a00; box-shadow: 0 0 28px rgba(255, 196, 64, .45); }
+#banner[data-level="400"] { background: linear-gradient(180deg, #fff0f7, #ffd0e6); color: #b42362; }
+#banner[data-level="800"] { background: linear-gradient(120deg, #ffd6f2, #d9f3ff, #fff3c4); color: #5b2d78; }
+#banner[data-level="1000"] { background: linear-gradient(180deg, #3a2158, #1d102e); color: #ffe7a3; box-shadow: 0 0 40px rgba(255, 210, 120, .45); }
+@keyframes bannerIn {
+  from { opacity: 0; transform: translate(-50%, -40%) scale(.72); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+#flash { position: fixed; inset: 0; pointer-events: none; z-index: 3; opacity: 0; transition: opacity .35s ease; }
+#confetti { position: fixed; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; opacity: 0; }
+#confetti.on { opacity: 1; }
+#confetti i {
+  position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 3px;
+  animation: fall 1.25s linear forwards;
+}
+@keyframes fall { to { transform: translateY(110vh) rotate(240deg); } }
+#end {
+  position: fixed; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center;
+  background: rgba(72, 42, 84, .22); backdrop-filter: blur(10px);
+}
+#end.on { display: flex; }
+#end .card {
+  width: min(86vw, 360px); padding: 28px 22px 20px; border-radius: 28px; text-align: center;
+  background: rgba(255,255,255,.9); border: 1px solid rgba(255,255,255,.95);
+  box-shadow: 0 22px 54px rgba(80, 40, 100, .22);
+}
+#end h2 { margin: 0 0 8px; font-size: 20px; letter-spacing: 2px; }
+#end .big { font-family: "ZCOOL KuaiLe", sans-serif; font-size: 68px; line-height: 1; color: var(--accent); }
+#end p { margin: 8px 0 18px; color: var(--soft); }
+#end button {
+  width: 100%; height: 48px; border: 0; border-radius: 999px;
+  background: linear-gradient(180deg, #ff8fab, #e0527a); color: #fff;
+  font: inherit; font-weight: 700; box-shadow: 0 10px 22px rgba(224, 82, 122, .28);
+}
+#legend {
+  position: fixed; inset: 0; z-index: 7; display: none; align-items: center; justify-content: center;
+  pointer-events: none; text-align: center; color: #fff7d6;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 214, 120, .32), rgba(42, 18, 64, .42));
+}
+#legend.on { display: flex; animation: legendIn .5s ease; }
+#legend b {
+  display: block; font-family: "ZCOOL KuaiLe", sans-serif; font-size: 48px; letter-spacing: 2px;
+  text-shadow: 0 0 24px rgba(255, 214, 120, .8), 0 8px 24px rgba(0,0,0,.28);
+}
+#legend span { display: block; margin-top: 8px; font-size: 16px; }
+@keyframes legendIn { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }

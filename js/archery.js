@@ -35,7 +35,7 @@ scene.environmentIntensity = 0.92;
 scene.fog = new THREE.Fog(0xf0d4e8, 28, mobile ? 120 : 150);
 
 const camera = new THREE.PerspectiveCamera(52, 1, 0.08, 240);
-camera.position.set(innerWidth < innerHeight ? 0.28 : 0.62, 1.22, 3.45);
+camera.position.set(innerWidth < innerHeight ? 0.42 : 1.22, innerWidth < innerHeight ? 1.32 : 0.78, innerWidth < innerHeight ? 4.55 : 3.25);
 
 const hemi = new THREE.HemisphereLight(0xfff6fb, 0xd7c4e8, 0.55);
 scene.add(hemi);
@@ -340,93 +340,103 @@ function markBatches() {
   keyMesh.instanceMatrix.needsUpdate = true;
 }
 
-function makeBow() {
-  const group = new THREE.Group();
-  const wood = new THREE.MeshPhysicalMaterial({ color: 0xc4844a, roughness: 0.38, clearcoat: 0.55, clearcoatRoughness: 0.22 });
-  const dark = new THREE.MeshPhysicalMaterial({ color: 0x6b3a28, roughness: 0.5, clearcoat: 0.25 });
-  const wrap = new THREE.MeshPhysicalMaterial({ color: 0xf3d7c4, roughness: 0.62, clearcoat: 0.1 });
-  const pts = [];
-  for (let i = 0; i <= 28; i++) {
-    const t = i / 28;
-    const y = (t - 0.5) * 1.85;
-    const tip = Math.pow(Math.abs(t - 0.5) * 2, 1.7);
-    const z = 0.42 * tip - 0.22 * Math.sin(t * Math.PI);
-    pts.push(new THREE.Vector3(z, y + 0.92, 0));
-  }
-  const curve = new THREE.CatmullRomCurve3(pts);
-  const limb = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.052, 10, false), wood);
-  limb.castShadow = true;
-  group.add(limb);
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.34, 12), wrap);
-  grip.position.set(0, 0.92, 0.02);
-  grip.castShadow = true;
-  group.add(grip);
-  for (let i = 0; i < 5; i++) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.008, 6, 12), dark);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.set(0, 0.8 + i * 0.055, 0.02);
-    group.add(ring);
-  }
-  const tipMat = new THREE.MeshPhysicalMaterial({ color: 0xf0d2a0, roughness: 0.3, metalness: 0.15, clearcoat: 0.6 });
-  for (const y of [0.02, 1.82]) {
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), tipMat);
-    tip.position.set(pts[y < 1 ? 0 : 28].x, y, 0);
-    group.add(tip);
-  }
-  const stringMat = new THREE.MeshPhysicalMaterial({ color: 0xfff8ee, roughness: 0.28, clearcoat: 0.55, emissive: 0xfff1d2, emissiveIntensity: 0.15 });
-  const stringA = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 6), stringMat);
-  const stringB = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 6), stringMat);
-  group.add(stringA, stringB);
-  group.userData.stringA = stringA;
-  group.userData.stringB = stringB;
-  group.userData.tips = [pts[0].x, pts[28].x];
-  group.scale.setScalar(0.7);
-  group.rotation.y = Math.PI / 2 + 0.35;
-  group.position.set(innerWidth < innerHeight ? -0.12 : -0.42, -0.02, 1.32);
-  return group;
+function featherGeometry() {
+  const shape = new THREE.Shape();
+  shape.moveTo(0.02, -0.17);
+  shape.lineTo(0.15, -0.08);
+  shape.quadraticCurveTo(0.17, 0.04, 0.08, 0.16);
+  shape.lineTo(0.02, 0.12);
+  shape.closePath();
+  const geo = new THREE.ShapeGeometry(shape);
+  geo.rotateX(-Math.PI / 2);
+  geo.rotateZ(Math.PI / 2);
+  return geo;
 }
 
 function makeArrow() {
   const group = new THREE.Group();
-  const shaft = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.028, 0.03, 1.15, 10),
-    new THREE.MeshPhysicalMaterial({ color: 0xf3e0b8, roughness: 0.4, clearcoat: 0.3 })
-  );
+  const wood = new THREE.MeshPhysicalMaterial({ color: 0xf3d7a4, roughness: 0.34, clearcoat: 0.5, clearcoatRoughness: 0.18 });
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.038, 1.22, 16), wood);
   shaft.rotation.x = Math.PI / 2;
-  const tip = new THREE.Mesh(
-    new THREE.ConeGeometry(0.06, 0.2, 10),
-    new THREE.MeshPhysicalMaterial({ color: 0xd9dee8, metalness: 0.85, roughness: 0.18, clearcoat: 0.4 })
+  const wrap = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.042, 0.042, 0.07, 14),
+    new THREE.MeshPhysicalMaterial({ color: 0xff8fb0, roughness: 0.4, clearcoat: 0.25 })
   );
-  tip.rotation.x = -Math.PI / 2;
-  tip.position.z = -0.64;
+  wrap.rotation.x = Math.PI / 2;
+  wrap.position.z = 0.42;
+  const collar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.05, 0.04, 0.09, 16),
+    new THREE.MeshPhysicalMaterial({ color: 0xf2c56d, metalness: 0.86, roughness: 0.18, clearcoat: 0.35 })
+  );
+  collar.rotation.x = Math.PI / 2;
+  collar.position.z = -0.58;
+  const headMat = new THREE.MeshPhysicalMaterial({
+    color: 0xff4f8c, metalness: 0.84, roughness: 0.13, clearcoat: 0.62,
+    emissive: 0x8a1848, emissiveIntensity: 0.26,
+  });
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.52, 10), headMat);
+  head.rotation.x = -Math.PI / 2;
+  head.position.z = -0.86;
+  const bladeShape = new THREE.Shape();
+  bladeShape.moveTo(0, -0.02);
+  bladeShape.lineTo(0.11, 0.08);
+  bladeShape.lineTo(0.02, 0.28);
+  bladeShape.lineTo(0, 0.3);
+  bladeShape.closePath();
+  const bladeGeo = new THREE.ShapeGeometry(bladeShape);
+  bladeGeo.rotateX(-Math.PI / 2);
+  bladeGeo.rotateZ(Math.PI / 2);
+  for (let i = 0; i < 3; i++) {
+    const blade = new THREE.Mesh(bladeGeo, headMat);
+    blade.position.z = -0.62;
+    blade.rotation.z = (i / 3) * Math.PI * 2;
+    group.add(blade);
+  }
+  const ridge = new THREE.Mesh(
+    new THREE.ConeGeometry(0.018, 0.5, 8),
+    new THREE.MeshPhysicalMaterial({ color: 0xfff4f8, metalness: 0.95, roughness: 0.08 })
+  );
+  ridge.rotation.x = -Math.PI / 2;
+  ridge.position.z = -0.88;
   const nock = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.024, 0.02, 0.06, 8),
-    new THREE.MeshPhysicalMaterial({ color: 0xf7efe2, roughness: 0.35 })
+    new THREE.CylinderGeometry(0.034, 0.024, 0.09, 12),
+    new THREE.MeshPhysicalMaterial({ color: 0xfff8f0, roughness: 0.28, clearcoat: 0.4 })
   );
   nock.rotation.x = Math.PI / 2;
-  nock.position.z = 0.58;
-  group.add(shaft, tip, nock);
+  nock.position.z = 0.64;
+  group.add(shaft, wrap, collar, head, ridge, nock);
+  const featherGeo = featherGeometry();
   const featherMat = [
-    new THREE.MeshPhysicalMaterial({ color: 0xff8fab, roughness: 0.55, side: THREE.DoubleSide }),
-    new THREE.MeshPhysicalMaterial({ color: 0xfff4ea, roughness: 0.55, side: THREE.DoubleSide }),
-    new THREE.MeshPhysicalMaterial({ color: 0xffc2d4, roughness: 0.55, side: THREE.DoubleSide }),
+    new THREE.MeshPhysicalMaterial({ color: 0xff6f9c, roughness: 0.42, side: THREE.DoubleSide, clearcoat: 0.28 }),
+    new THREE.MeshPhysicalMaterial({ color: 0xfff4ea, roughness: 0.46, side: THREE.DoubleSide }),
+    new THREE.MeshPhysicalMaterial({ color: 0xffb7cc, roughness: 0.42, side: THREE.DoubleSide, clearcoat: 0.22 }),
   ];
   for (let i = 0; i < 3; i++) {
-    const feather = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.2), featherMat[i]);
-    feather.position.set(0, 0, 0.46);
-    feather.rotation.z = (i / 3) * Math.PI * 2;
-    feather.rotation.y = 0.15;
+    const feather = new THREE.Mesh(featherGeo, featherMat[i]);
+    feather.position.set(0, 0, 0.44);
+    feather.rotation.z = (i / 3) * Math.PI * 2 + 0.4;
     group.add(feather);
   }
-  group.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  group.visible = false;
+  group.scale.setScalar(mobile ? 0.88 : 1.06);
   return group;
 }
 
-const bow = makeBow();
-scene.add(bow);
 const arrow = makeArrow();
 scene.add(arrow);
+
+const guideGeo = new THREE.BufferGeometry();
+guideGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+const guide = new THREE.Line(guideGeo, new THREE.LineDashedMaterial({
+  color: 0xe24d7c, dashSize: 0.11, gapSize: 0.09, transparent: true, opacity: 0.78,
+}));
+scene.add(guide);
+const aimGlow = new THREE.PointLight(0xff8fb4, 1.15, 2.2, 2);
+scene.add(aimGlow);
+const aimDot = new THREE.Mesh(
+  new THREE.SphereGeometry(0.035, 12, 10),
+  new THREE.MeshBasicMaterial({ color: 0xff6f9c, transparent: true, opacity: 0.9 })
+);
+scene.add(aimDot);
 
 const trailGeo = new THREE.BufferGeometry();
 const trailPos = new Float32Array(36 * 3);
@@ -498,7 +508,6 @@ let zoomPulse = 0;
 let perfect = false;
 let nextIndex = 0;
 let ended = false;
-let stringPull = 0;
 const hitMilestones = [];
 const arrowPos = new THREE.Vector3();
 const arrowDir = new THREE.Vector3(0, 0, -1);
@@ -510,18 +519,56 @@ let fps = 60;
 let fpsFrames = 0;
 let fpsClock = performance.now();
 
-function placeString(mesh, ax, ay, az, bx, by, bz) {
-  const dx = bx - ax, dy = by - ay, dz = bz - az;
-  const len = Math.hypot(dx, dy, dz) || 0.001;
-  mesh.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
-  mesh.scale.set(1, len, 1);
-  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx / len, dy / len, dz / len));
+function aimDirection(angle, out) {
+  return out.set(Math.sin(angle), 0, -Math.cos(angle)).normalize();
 }
-function setString(pull) {
-  const [x0, x1] = bow.userData.tips;
-  const nx = 0.22 + pull;
-  placeString(bow.userData.stringA, x1, 1.82, 0, nx, 0.92, 0);
-  placeString(bow.userData.stringB, x0, 0.02, 0, nx, 0.92, 0);
+
+const aimTip = new THREE.Vector3();
+const aimEnd = new THREE.Vector3();
+function placeAimArrow(angle) {
+  arrow.visible = true;
+  arrow.position.set(0, mobile ? 0.34 : 0.4, mobile ? 1.72 : 1.22);
+  arrow.rotation.set(0, -angle, 0);
+  const dir = aimDirection(angle, arrowDir);
+  arrow.updateMatrixWorld();
+  aimTip.set(0, 0, -1.14);
+  arrow.localToWorld(aimTip);
+  aimEnd.copy(aimTip).addScaledVector(dir, 1.55);
+  const pos = guide.geometry.attributes.position;
+  pos.setXYZ(0, aimTip.x, aimTip.y, aimTip.z);
+  pos.setXYZ(1, aimEnd.x, aimEnd.y, aimEnd.z);
+  pos.needsUpdate = true;
+  guide.computeLineDistances();
+  guide.visible = true;
+  aimGlow.position.copy(aimTip);
+  aimGlow.intensity = 1.15;
+  aimDot.position.copy(aimTip);
+  aimDot.visible = true;
+}
+
+function playWhoosh() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  const ctx = playWhoosh.ctx || (playWhoosh.ctx = new Ctx());
+  const dur = 0.26;
+  const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    const t = i / data.length;
+    data[i] = (Math.random() * 2 - 1) * (1 - t) * (1 - t);
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(1400, ctx.currentTime);
+  filter.frequency.exponentialRampToValueAtTime(420, ctx.currentTime + dur);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + 0.03);
+  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+  src.connect(filter).connect(gain).connect(ctx.destination);
+  src.start();
 }
 
 function resize() {
@@ -548,12 +595,11 @@ function resetRun() {
   perfect = false;
   nextIndex = 0;
   ended = false;
-  stringPull = 0;
   hitMilestones.length = 0;
-  arrow.visible = false;
   trail.material.opacity = 0;
   trailPts.length = 0;
   glow.intensity = 0;
+  placeAimArrow(0);
   banner.classList.remove('on');
   legend.classList.remove('on');
   endEl.classList.remove('on');
@@ -564,7 +610,6 @@ function resetRun() {
   scoreEl.textContent = '0';
   bloom.strength = mobile ? 0.12 : 0.18;
   for (const s of squishies) { s.pierced = false; s.pop = 0; }
-  setString(0);
 }
 resetRun();
 
@@ -701,21 +746,22 @@ function fire(forcePerfect) {
   if (phase !== 'aim') return;
   perfect = !!forcePerfect;
   const angle = perfect ? 0 : bowAngle;
-  arrowDir.set(Math.sin(angle), 0, -Math.cos(angle)).normalize();
-  arrowPos.set(0, 0.42, 0.72);
+  aimDirection(angle, arrowDir);
+  arrowPos.copy(arrow.position);
   arrowSpeed = 15;
   flightT = 0;
   nextIndex = 0;
   phase = 'fly';
-  stringPull = 0.28;
   arrow.visible = true;
-  arrow.position.copy(arrowPos);
+  guide.visible = false;
+  aimGlow.intensity = 0;
+  aimDot.visible = false;
   glow.intensity = 1.3;
   glow.position.copy(arrowPos);
   camera.position.set(0.12, 1.22, arrowPos.z + 3.05);
   hint.style.display = 'none';
   navigator.vibrate?.(12);
-  sounds.squish.cloneNode().play().catch(() => {});
+  playWhoosh();
 }
 
 function segmentHits(ax, az, bx, bz, s) {
@@ -729,8 +775,6 @@ function segmentHits(ax, az, bx, bz, s) {
 
 function updateFlight(dt) {
   flightT += dt;
-  stringPull = Math.max(0, stringPull - dt * 2.4);
-  setString(stringPull * Math.sin(Math.min(1, flightT * 18) * Math.PI));
   arrowSpeed = Math.min(34, arrowSpeed + dt * 7);
   const prevX = arrowPos.x, prevZ = arrowPos.z;
   arrowPos.addScaledVector(arrowDir, arrowSpeed * dt);
@@ -775,7 +819,7 @@ function updateFlight(dt) {
 
 function updateCamera(dt) {
   const flying = phase === 'fly' || phase === 'end' || phase === 'celebrate';
-  const aimCam = new THREE.Vector3(innerWidth < innerHeight ? 0.28 : 0.62, 1.22, 3.45);
+  const aimCam = new THREE.Vector3(innerWidth < innerHeight ? 0.42 : 1.22, innerWidth < innerHeight ? 1.32 : 0.78, innerWidth < innerHeight ? 4.55 : 3.25);
   const flyCam = new THREE.Vector3(arrowPos.x * 0.12 + 0.28, 1.08 + zoomPulse * 0.16, arrowPos.z + 2.45);
   const target = flying ? flyCam : aimCam;
   camera.position.lerp(target, flying ? 1 - Math.exp(-7 * dt) : 1 - Math.exp(-4.2 * dt));
@@ -785,7 +829,7 @@ function updateCamera(dt) {
     shake = Math.max(0, shake - dt * 1.4);
   }
   const lookZ = flying ? arrowPos.z - 0.7 : -2.0;
-  camera.lookAt(flying ? arrowPos.x * 0.1 : 0.0, flying ? 0.34 : 0.32, lookZ);
+  camera.lookAt(flying ? arrowPos.x * 0.1 : 0.02, flying ? 0.34 : 0.36, lookZ);
   zoomPulse = Math.max(0, zoomPulse - dt * 0.8);
   key.position.set(camera.position.x - 3.2, 6.4, camera.position.z + 2.2);
   key.target.position.set(camera.position.x, 0.2, camera.position.z - 4);
@@ -812,8 +856,7 @@ function frame(now) {
     aimT += raw;
     const omega = 1.55 + Math.min(0.7, aimT * 0.035);
     bowAngle = Math.sin(aimT * omega) * 0.30;
-    bow.rotation.y = Math.PI / 2 + 0.35 + bowAngle;
-    setString(0.04 + Math.sin(aimT * 2.2) * 0.015);
+    placeAimArrow(bowAngle);
   }
   if (phase === 'fly') updateFlight(dt);
 
@@ -899,7 +942,7 @@ window.__archeryDebug = () => {
     hiPos: p.toArray(),
     hiCount: batch.hi.count,
     children: scene.children.length,
-    bow: bow.position.toArray(),
+    arrow: arrow.position.toArray(),
   };
 };
 window.__archeryReady = true;

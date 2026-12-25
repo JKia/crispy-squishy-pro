@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#fbe3f1">
-<title>射箭穿捏捏 · 脆皮捏捏 Pro</title>
+<link rel="icon" href="data:,">
+<title>射爆捏捏 · 脆皮捏捏 Pro</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Sans+SC:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+SC:wght@500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/archery.css">
 <script type="importmap">
 {
@@ -21,26 +22,68 @@
 </head>
 <body>
 <canvas id="stage"></canvas>
-<div id="load">正在摆好一千只捏捏…</div>
-<a id="back" href="index.html">返回捏捏</a>
+<div id="stageGlow" aria-hidden="true"></div>
+<div id="speedLines" aria-hidden="true"></div>
+<div id="load">正在摆好两百只捏捏…</div>
+
+<a id="back" href="index.html" aria-label="返回捏捏">← 返回捏捏</a>
+<button id="muteBtn" type="button" aria-label="声音开关" aria-pressed="false">
+  <svg id="muteIconOn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M11 5 6 9H2v6h4l5 4V5Z"/>
+    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+  </svg>
+  <svg id="muteIconOff" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
+    <path d="M11 5 6 9H2v6h4l5 4V5Z"/>
+    <path d="m22 9-6 6"/>
+    <path d="m16 9 6 6"/>
+  </svg>
+</button>
+
 <div id="hud">
-  <div class="label">已穿透</div>
-  <div id="score">0</div>
+  <div class="label">已射爆</div>
+  <div class="score-row">
+    <div id="score">0</div>
+    <div id="scoreMax">/ 200</div>
+  </div>
+  <div id="tier">瞄准中</div>
+  <div id="progressWrap" aria-hidden="true">
+    <div id="progressBar"><div id="progressFill"></div></div>
+    <i class="tick" style="left:5%"></i>
+    <i class="tick" style="left:10%"></i>
+    <i class="tick" style="left:20%"></i>
+    <i class="tick" style="left:40%"></i>
+    <i class="tick" style="left:80%"></i>
+  </div>
   <div id="hitPop">+1</div>
+  <div id="modeSwitch" role="tablist" aria-label="游戏模式">
+    <button type="button" class="mode-btn active" data-mode="standard" role="tab" aria-selected="true">标准 200</button>
+    <button type="button" class="mode-btn" data-mode="endless" role="tab" aria-selected="false">无尽 ∞</button>
+  </div>
 </div>
-<div id="hint">箭在左右摆，点屏幕立刻射出</div>
+
+<div id="hint">对准中线射出，飞行中左右拖动微调</div>
 <div id="banner"><b></b><span></span></div>
 <div id="flash"></div>
 <div id="confetti" aria-hidden="true"></div>
-<div id="legend"><div><b>PERFECT 1000</b><span>一千只捏捏，一箭贯穿</span></div></div>
-<div id="end">
+<div id="legend"><div><b>PERFECT 200</b><span>两百只捏捏，一箭贯穿！</span></div></div>
+
+<div id="end" role="dialog" aria-modal="true" aria-labelledby="endTitle">
   <div class="card">
-    <h2>这一箭</h2>
+    <div class="end-chip" id="endTier">这一箭</div>
+    <h2 id="endTitle">战绩结算</h2>
     <div class="big" id="endScore">0</div>
-    <p id="endBest">最佳 0</p>
+    <p id="endBest">历史最佳 0</p>
+    <div class="end-stats">
+      <div class="stat"><span class="k" id="endGapLabel">距满贯还差</span><strong id="endGap">200 只</strong></div>
+      <div class="stat"><span class="k">最高阶段</span><strong id="endMile">无</strong></div>
+    </div>
     <button id="retry" type="button">再射一箭</button>
+    <button id="switchModeBtn" class="btn-alt" type="button">挑战无尽模式 ∞</button>
+    <a class="end-link" href="index.html">返回捏捏工坊</a>
   </div>
 </div>
+
 <script src="sounds.js"></script>
 <script type="module" src="js/archery.js"></script>
 </body>
